@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware'
 import type { User, Role, OnboardingStatus } from '@/types'
 import { isTokenExpired } from '@/lib/token'
 import { useOnboardingStore } from './onboarding.store'
+import { usePropertyStore } from './property.store'
 
 interface AuthState {
   user: User | null
@@ -81,7 +82,10 @@ export const useAuthStore = create<AuthState>()(
             : null,
         })),
 
-      logout: () => set({ user: null, token: null, refreshToken: null, isAuthenticated: false, rememberMe: false }),
+      logout: () => {
+        usePropertyStore.getState().reset()
+        set({ user: null, token: null, refreshToken: null, isAuthenticated: false, rememberMe: false })
+      },
 
       checkTokenExpiry: () => {
         const { token, logout } = get()

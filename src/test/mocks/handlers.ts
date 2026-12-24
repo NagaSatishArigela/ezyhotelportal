@@ -1,4 +1,7 @@
 import { http, HttpResponse } from 'msw'
+import { deskBooking, deskTodayFixture, freeRoomsFixture } from './desk-fixtures'
+
+const DESK = '/api/owner/properties/:pid'
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 
@@ -185,4 +188,51 @@ export const handlers = [
     const body = await request.json()
     return HttpResponse.json({ ...(body as object), updatedAt: new Date().toISOString() })
   }),
+
+  // ── Partner properties + front desk (M11) ─────────────────────────────────
+
+  http.get('/api/me/properties', () => HttpResponse.json([
+    { id: 'prop-live', name: 'Sample Property', city: 'Hyderabad', status: 'approved', role: 'OWNER', submissionRef: 'PPH-2026-00010', isActive: true },
+  ])),
+  http.get(`${DESK}/desk/today`, () => HttpResponse.json(deskTodayFixture())),
+  http.get(`${DESK}/desk/search`, () => HttpResponse.json([deskBooking()])),
+  http.post(`${DESK}/desk/scan`, () => HttpResponse.json({ booking: deskBooking() })),
+  http.get(`${DESK}/desk/free-rooms`, () => HttpResponse.json(freeRoomsFixture)),
+  http.post(`${DESK}/desk/walk-ins`, async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>
+    return HttpResponse.json(deskBooking({ id: 'bk-walk', source: 'walk_in', status: 'checked_in', guestName: String(body.guestName), roomNumber: String(body.roomNumber) }))
+  }),
+  http.get(`${DESK}/desk/timeline`, ({ request }) => {
+    const date = new URL(request.url).searchParams.get('date') ?? '2026-12-06'
+    return HttpResponse.json({ date, window: { from: `${date}T00:30:00.000Z`, to: `${date}T00:30:00.000Z` }, roomTypes: [] })
+  }),
+  http.get(`${DESK}/desk/handover`, () => HttpResponse.json({ latest: null, myActions: [] })),
+  http.post(`${DESK}/desk/handover`, async ({ request }) => {
+    const { text } = (await request.json()) as { text: string }
+    return HttpResponse.json({ id: 'ho-1', fromUserId: 'u1', fromName: 'Suresh M', text, cashPaise: 0, upiPaise: 0, cardPaise: 0, acknowledgedByUserId: null, acknowledgedByName: null, acknowledgedAt: null, createdAt: new Date().toISOString() })
+  }),
+  http.post(`${DESK}/desk/handover/:id/ack`, () => HttpResponse.json({ ok: true })),
+  http.get(`${DESK}/desk/day-close`, ({ request }) => HttpResponse.json({
+    date: new URL(request.url).searchParams.get('date'), closed: false, closedBy: null, closedAt: null,
+    totals: { checkIns: 0, checkOuts: 0, noShows: 0, walkIns: 0, cancellations: 0, deskCashPaise: 0, deskUpiPaise: 0, deskCardPaise: 0, appRevenuePaise: null },
+    openItems: { inHouse: 0, overdue: 0, formCPending: 0 },
+  })),
+  http.post(`${DESK}/desk/day-close`, () => HttpResponse.json({ closed: true })),
+  http.get(`${DESK}/desk/guest-register`, () => HttpResponse.json([])),
+  http.get(`${DESK}/bookings`, () => HttpResponse.json({ items: [deskBooking()], total: 1, page: 1, limit: 100 })),
+  http.get(`${DESK}/bookings/:id`, () => HttpResponse.json({ ...deskBooking(), notes: [], activity: [], extensions: [], deskPayments: [] })),
+  http.post(`${DESK}/bookings/:id/check-in`, () => HttpResponse.json(deskBooking({ status: 'checked_in', roomNumber: '104' }))),
+  http.post(`${DESK}/bookings/:id/check-out`, () => HttpResponse.json(deskBooking({ status: 'completed' }))),
+  http.post(`${DESK}/bookings/:id/no-show`, () => HttpResponse.json(deskBooking({ status: 'no_show' }))),
+  http.post(`${DESK}/bookings/:id/reinstate`, () => HttpResponse.json(deskBooking())),
+  http.post(`${DESK}/bookings/:id/cancel`, () => HttpResponse.json(deskBooking({ status: 'cancelled' }))),
+  http.post(`${DESK}/bookings/:id/notes`, () => HttpResponse.json({ id: 'n1', category: 'complaint', text: 'x', byName: 'Suresh M', createdAt: new Date().toISOString() })),
+  http.patch(`${DESK}/bookings/:id/form-c`, () => HttpResponse.json(deskBooking({ formCStatus: 'filed' }))),
+  http.post(`${DESK}/bookings/:id/extend/quote`, async ({ request }) => {
+    const { hours } = (await request.json()) as { hours: number }
+    return HttpResponse.json({ hours, available: true, totalPaise: hours * 42000, gstPaise: hours * 2000, newCheckOutAt: new Date(Date.now() + (3 + hours) * 3_600_000).toISOString() })
+  }),
+  http.post(`${DESK}/bookings/:id/extend`, () => HttpResponse.json({ id: 'ext-1' })),
+  http.patch(`${DESK}/rooms/:roomId/out-of-order`, () => HttpResponse.json({ ok: true })),
+  http.get('/api/public/properties/:pid/availability', () => HttpResponse.json({ minHours: 2, maxHours: 168, slots: [] })),
 ]

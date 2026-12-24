@@ -65,7 +65,7 @@ async function loginAsOwner(page: Page) {
   await page.goto('/login')
   await page.getByTestId('demo-approved').click()
   await page.getByTestId('login-button').click()
-  await expect(page).toHaveURL('/owner/dashboard', { timeout: 5000 })
+  await expect(page).toHaveURL('/owner/today', { timeout: 5000 })
 }
 
 test.describe('Owner — Disputes page', () => {

@@ -24,11 +24,11 @@ test.describe('Auth — Login flows', () => {
     await expect(page).toHaveURL('/owner/onboarding/step1', { timeout: 5000 })
   })
 
-  test('Owner (approved) → redirects to /owner/dashboard', async ({ page }) => {
+  test('Owner (approved) → redirects to /owner/today', async ({ page }) => {
     await page.goto('/login')
     await page.getByTestId('demo-approved').click()
     await page.getByTestId('login-button').click()
-    await expect(page).toHaveURL('/owner/dashboard', { timeout: 5000 })
+    await expect(page).toHaveURL('/owner/today', { timeout: 5000 })
   })
 
   test('Admin → redirects to /admin/verification', async ({ page }) => {

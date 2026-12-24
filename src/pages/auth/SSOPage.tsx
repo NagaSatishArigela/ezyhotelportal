@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { Loader2, Zap } from 'lucide-react'
 import { useAuthStore } from '@/store/auth.store'
+import { usePropertyStore } from '@/store/property.store'
 import { useOnboardingStore } from '@/store/onboarding.store'
 
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
@@ -76,6 +77,7 @@ export function SSOPage() {
 
       // Fresh onboarding — reset any previous draft then pre-fill Step 1
       reset()
+      usePropertyStore.getState().reset()
       setAuth(user, tokens.accessToken, false, tokens.refreshToken)
       saveStepData(1, { phone: ph, email: em })
 
