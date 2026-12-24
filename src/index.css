@@ -40,6 +40,18 @@
   --color-teal-500:    #14B8A6;
   --color-teal-700:    #0F766E;
 
+  /* Desk status shades (from the partner UX prototype) */
+  --color-primary-800: #9A3800;
+  --color-warning-100: #FEF3C7;
+  --color-warning-300: #FCD34D;
+  --color-warning-700: #B45309;
+  --color-warning-800: #92400E;
+  --color-error-100:   #FEE2E2;
+  --color-error-300:   #FCA5A5;
+  --color-error-800:   #991B1B;
+  --color-success-100: #ECFDF5;
+  --color-success-600: #047857;
+
   /* Surface */
   --color-border:   #E2E8F0;
   --color-surface:  #FFFFFF;
@@ -157,4 +169,28 @@ h1, h2, h3, h4, h5, h6 {
     animation-iteration-count: 1    !important;
     transition-duration:      0.01ms !important;
   }
+}
+
+/* Desk timeline: hour grid lines behind booking bars */
+.desk-hour-grid {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent calc(100% / 24 - 1px),
+    var(--color-border) calc(100% / 24 - 1px),
+    var(--color-border) calc(100% / 24)
+  );
+}
+
+/* Desk timeline: cleaning buffer after a stay */
+.desk-buffer {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-navy-200) 0 2px,
+    transparent 2px 5px
+  );
+}
+
+@media print {
+  .desk-noprint { display: none !important; }
 }

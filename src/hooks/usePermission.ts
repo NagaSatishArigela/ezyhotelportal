@@ -10,7 +10,7 @@ export function usePermission(permission: Permission): boolean {
   if (!hasPermission(role, permission)) return false
 
   // Owner: certain features need approved status
-  if (role === 'owner' && APPROVAL_GATED.has(permission) && !isApproved) {
+  if ((role === 'owner' || role === 'manager') && APPROVAL_GATED.has(permission) && !isApproved) {
     return false
   }
 
@@ -23,7 +23,7 @@ export function useHasAnyPermission(permissions: Permission[]): boolean {
   if (!role) return false
   return permissions.some((p) => {
     if (!hasPermission(role, p)) return false
-    if (role === 'owner' && APPROVAL_GATED.has(p) && !isApproved) return false
+    if ((role === 'owner' || role === 'manager') && APPROVAL_GATED.has(p) && !isApproved) return false
     return true
   })
 }

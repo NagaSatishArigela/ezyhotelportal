@@ -15,6 +15,12 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'view_availability',
     'manage_settings',
   ],
+  manager: [
+    'view_dashboard',
+    'view_bookings',
+    'manage_reviews',
+    'view_availability',
+  ],
   admin: [
     'manage_verification_queue',
     'approve_property',

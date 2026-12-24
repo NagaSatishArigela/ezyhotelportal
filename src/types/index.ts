@@ -1,4 +1,17 @@
-export type Role = 'owner' | 'admin' | 'support' | 'super_admin'
+export type Role = 'owner' | 'manager' | 'admin' | 'support' | 'super_admin'
+
+/** A user's role on one property (server enum PropertyRole). STAFF is treated like MANAGER. */
+export type PropertyRole = 'OWNER' | 'MANAGER' | 'STAFF'
+
+/** One property the signed-in partner user can work on (GET /me/properties). */
+export type PartnerProperty = {
+  id: string
+  name: string
+  city: string | null
+  status: string
+  role: PropertyRole
+  submissionRef: string | null
+}
 
 export type OnboardingStatus =
   | 'not_started'

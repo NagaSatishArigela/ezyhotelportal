@@ -5,32 +5,22 @@
  */
 import { api } from './api'
 import { presignError, UploadError } from './upload-error'
-import type { User, Role, OnboardingStatus } from '@/types'
+import type { User, Role, OnboardingStatus, PartnerProperty } from '@/types'
+import { mapPropertyStatus, type ServerPropertyStatus } from './property-status'
+import { fetchMyProperties } from './api/me'
+import { pickActiveProperty, resolvePartnerRole } from './partner-session'
+import { usePropertyStore } from '@/store/property.store'
 
 // ── Type helpers ────────────────────────────────────────────────────────────
 
 type GlobalRole = 'USER' | 'ADMIN' | 'SUPER_ADMIN' | 'SUPPORT'
-type PropertyStatus = 'draft' | 'pending_review' | 'needs_revision' | 'approved' | 'rejected' | 'suspended' | 'escalated' | null
+type PropertyStatus = ServerPropertyStatus
 
 function mapRole(globalRole: GlobalRole): Role {
   if (globalRole === 'SUPER_ADMIN') return 'super_admin'
   if (globalRole === 'ADMIN') return 'admin'
   if (globalRole === 'SUPPORT') return 'support'
   return 'owner'
-}
-
-function mapPropertyStatus(status: PropertyStatus): OnboardingStatus {
-  switch (status) {
-    case null:              return 'not_started'
-    case 'draft':           return 'in_progress'
-    case 'pending_review':  return 'submitted'
-    case 'needs_revision':  return 'revision_requested'
-    case 'approved':        return 'approved'
-    case 'rejected':        return 'rejected'
-    case 'escalated':       return 'under_review'
-    case 'suspended':       return 'suspended'
-    default:                return 'in_progress'
-  }
 }
 
 function buildInitials(name: string): string {
@@ -47,12 +37,15 @@ export interface PortalLoginResult {
   user: User
   token: string
   refreshToken: string
+  /** Properties from GET /me/properties, or null when the server doesn't offer it yet. */
+  properties: PartnerProperty[] | null
 }
 
 /**
  * Replaces the mock authApi.login().
- * 1. POST /auth/login  → tokens + server user
- * 2. GET  /me/property-status  → owner's current property & status (owners only)
+ * 1. POST /auth/login       → tokens + server user
+ * 2. GET  /me/properties    → every property the user owns or runs (owner / manager / staff)
+ * 3. GET  /me/property-status (fallback for owners when step 2 is empty or unavailable)
  */
 export async function portalLogin(email: string, password: string): Promise<PortalLoginResult> {
   // Step 1 — login
@@ -69,30 +62,48 @@ export async function portalLogin(email: string, password: string): Promise<Port
   }>('/auth/login', { email, password })
 
   const { user: srv, tokens } = loginData
-  const role = mapRole(srv.globalRole)
+  let role = mapRole(srv.globalRole)
   const name = srv.name ?? email.split('@')[0]
 
-  // Step 2 — for owners, check their property status
   let onboardingStatus: OnboardingStatus = 'approved' // default for admins
   let propertyId: string | undefined
+  let properties: PartnerProperty[] | null = null
 
   if (role === 'owner') {
+    // Step 2 — partner properties (owner, manager or staff on each)
     try {
-      const { data: propData } = await api.get<{
-        id: string | null
-        status: PropertyStatus
-        draftStep: number | null
-      }>('/me/property-status', {
-        headers: { Authorization: `Bearer ${tokens.accessToken}` },
-      })
-      onboardingStatus = mapPropertyStatus(propData.status)
-      if (propData.id) propertyId = propData.id
+      properties = await fetchMyProperties(tokens.accessToken)
     } catch (err) {
-      // Re-throw: silently defaulting would route an approved owner to the
-      // onboarding wizard on any transient network error. Let the login
-      // form's onError handler show a toast so the user can retry.
-      console.error('[portalLogin] GET /me/property-status failed:', err)
-      throw new Error('Unable to load your account status. Please try logging in again.')
+      console.error('[portalLogin] GET /me/properties failed, using /me/property-status:', err)
+      properties = null
+    }
+
+    if (properties && properties.length > 0) {
+      role = resolvePartnerRole(properties)
+      const active = pickActiveProperty(properties, usePropertyStore.getState().activePropertyId)
+      if (active) {
+        propertyId = active.id
+        onboardingStatus = mapPropertyStatus(active.status)
+      }
+    } else {
+      // Step 3 — legacy single-property owner check
+      try {
+        const { data: propData } = await api.get<{
+          id: string | null
+          status: PropertyStatus
+          draftStep: number | null
+        }>('/me/property-status', {
+          headers: { Authorization: `Bearer ${tokens.accessToken}` },
+        })
+        onboardingStatus = mapPropertyStatus(propData.status)
+        if (propData.id) propertyId = propData.id
+      } catch (err) {
+        // Re-throw: silently defaulting would route an approved owner to the
+        // onboarding wizard on any transient network error. Let the login
+        // form's onError handler show a toast so the user can retry.
+        console.error('[portalLogin] GET /me/property-status failed:', err)
+        throw new Error('Unable to load your account status. Please try logging in again.')
+      }
     }
   }
 
@@ -108,7 +119,7 @@ export async function portalLogin(email: string, password: string): Promise<Port
     propertyId,
   }
 
-  return { user, token: tokens.accessToken, refreshToken: tokens.refreshToken }
+  return { user, token: tokens.accessToken, refreshToken: tokens.refreshToken, properties }
 }
 
 // ── Owner onboarding ──────────────────────────────────────────────────────────

@@ -1,12 +1,17 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router'
-import { requireAuth } from '@/lib/guardHelpers'
-import { OwnerShell } from '@/components/owner/OwnerShell'
+import { PARTNER_ROLES, requireAuth } from '@/lib/guardHelpers'
+import { ensurePartnerProperties, guardPartnerPath } from '@/lib/partner-session'
+import { PartnerShell } from '@/components/partner/PartnerShell'
 
 export const Route = createFileRoute('/owner/_portal')({
-  beforeLoad: () => requireAuth('owner'),
+  beforeLoad: async ({ location }) => {
+    requireAuth(PARTNER_ROLES)
+    await ensurePartnerProperties()
+    guardPartnerPath(location.pathname)
+  },
   component: () => (
-    <OwnerShell>
+    <PartnerShell>
       <Outlet />
-    </OwnerShell>
+    </PartnerShell>
   ),
 })

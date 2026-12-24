@@ -7,6 +7,8 @@ import { toast } from 'sonner'
 import { Eye, EyeOff, Zap, TrendingUp, Shield, Clock, IndianRupee } from 'lucide-react'
 import { EzyMark, EzyWordmark } from '@/components/brand/EzyLogo'
 import { portalLogin } from '@/lib/portal-api'
+import { applyPartnerProperties, partnerLandingPath } from '@/lib/partner-session'
+import { usePropertyStore } from '@/store/property.store'
 import { useAuthStore } from '@/store/auth.store'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -59,20 +61,18 @@ export function LoginPage() {
 
   const onSubmit = async ({ email, password, rememberMe }: LoginForm) => {
     try {
-      const { user, token, refreshToken } = await portalLogin(email, password)
+      const { user, token, refreshToken, properties } = await portalLogin(email, password)
       setAuth(user, token, rememberMe, refreshToken)
+      if (properties && properties.length > 0) applyPartnerProperties(properties)
+      else usePropertyStore.getState().reset()
       toast.success(`Welcome back, ${user.name.split(' ')[0]}!`)
 
       if (user.role === 'super_admin') return navigate({ to: '/super-admin/dashboard' })
       if (user.role === 'admin')   return navigate({ to: '/admin/verification' })
       if (user.role === 'support') return navigate({ to: '/support/dashboard' })
 
-      // Owner: route by onboarding status
-      const s = user.onboardingStatus
-      if (s === 'approved') return navigate({ to: '/owner/dashboard' })
-      if (s === 'submitted' || s === 'under_review' || s === 'revision_requested' || s === 'rejected')
-        return navigate({ to: '/owner/status' })
-      navigate({ to: '/owner/onboarding/step1' })
+      // Owner / manager: route by the active property's status
+      navigate({ to: partnerLandingPath(user) })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Login failed')
       setApiError(true)
