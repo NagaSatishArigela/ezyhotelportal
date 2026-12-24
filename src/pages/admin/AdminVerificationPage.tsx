@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge, type BadgeProps } from '@/components/ui/badge'
+import { FilePreview } from '@/components/shared/FilePreview'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
@@ -212,13 +213,23 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
                   <div><span className="text-navy-500">IFSC</span><p className="font-mono font-semibold text-navy-900">{compliance.ifsc}</p></div>
                   <div><span className="text-navy-500">Account holder</span><p className="font-semibold text-navy-900">{compliance.accountHolderName}</p></div>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Uploaded documents">
                   {compliance.documents.map((doc) => (
-                    <Badge key={doc.type} variant={doc.status === 'verified' ? 'green' : doc.status === 'rejected' ? 'red' : 'amber'}>
-                      {doc.type.replace(/_/g, ' ')} · {doc.status}
-                    </Badge>
+                    <li key={doc.type} className="flex items-center gap-2 rounded-full border border-border px-2 py-1">
+                      <Badge variant={doc.status === 'verified' ? 'green' : doc.status === 'rejected' ? 'red' : 'amber'}>
+                        {doc.type.replace(/_/g, ' ')} · {doc.status}
+                      </Badge>
+                      {doc.url && (
+                        <FilePreview
+                          src={doc.url}
+                          name={doc.type.replace(/_/g, ' ')}
+                          isPdf={/\.pdf(?:[?#]|$)/i.test(doc.url)}
+                          label="Open"
+                        />
+                      )}
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             ) : (
               <p className="text-sm text-navy-500">Compliance details not submitted.</p>

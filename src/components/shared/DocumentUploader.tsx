@@ -3,6 +3,7 @@ import { Upload, FileText } from 'lucide-react'
 import { FilePreview } from './FilePreview'
 import { uploadErrorMessage } from '@/lib/upload-error'
 import { DOCUMENT_ACCEPT, uploadFilename, validateUpload } from '@/lib/upload-validation'
+import { useDocumentSrc } from '@/lib/api/documents'
 
 interface DocumentUploaderProps {
   label: string
@@ -50,6 +51,9 @@ export function DocumentUploader({ label, hint, why, required = true, accept = D
   const src = local?.src || value
   const name = local?.name || (value ? uploadFilename(value) : '')
   const isPdf = local?.isPdf ?? /\.pdf(?:[?#]|$)/i.test(value || '')
+  // Saved KYC documents need the bearer token, so the thumbnail uses an object URL.
+  const saved = useDocumentSrc(local || isPdf ? undefined : value)
+  const thumb = local?.src || saved.src
   return <div className="space-y-1.5">
     <p className="text-[12.5px] font-semibold text-navy-900">{label}{required && <span className="text-error-500 ml-0.5">*</span>}</p>
     {hint && <p className="text-xs text-navy-400">{hint}</p>}
@@ -59,7 +63,7 @@ export function DocumentUploader({ label, hint, why, required = true, accept = D
       onClick={() => inputRef.current?.click()}
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => { event.preventDefault(); const file = event.dataTransfer.files[0]; if (file) void handleFile(file) }}>
-      {src && !isPdf ? <img src={src} alt={name} className="h-24 w-full object-contain" /> : src ? <FileText size={24} /> : <Upload size={24} />}
+      {src && !isPdf && thumb ? <img src={thumb} alt={name} className="h-24 w-full object-contain" /> : src ? <FileText size={24} /> : <Upload size={24} />}
       <span className="max-w-full truncate text-sm">{busy ? 'Uploading...' : name || 'Click or drag to upload'}</span>
       <span className="text-xs text-navy-400">{src ? 'Click to replace file' : `${accept} - Max ${maxSizeMB}MB`}</span>
     </button>

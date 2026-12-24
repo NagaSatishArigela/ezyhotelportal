@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import { deskBooking, deskTodayFixture, freeRoomsFixture } from './desk-fixtures'
+import { ownerHandlers } from './owner-handlers'
 
 const DESK = '/api/owner/properties/:pid'
 
@@ -235,4 +236,5 @@ export const handlers = [
   http.post(`${DESK}/bookings/:id/extend`, () => HttpResponse.json({ id: 'ext-1' })),
   http.patch(`${DESK}/rooms/:roomId/out-of-order`, () => HttpResponse.json({ ok: true })),
   http.get('/api/public/properties/:pid/availability', () => HttpResponse.json({ minHours: 2, maxHours: 168, slots: [] })),
+  ...ownerHandlers,
 ]

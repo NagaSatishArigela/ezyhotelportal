@@ -147,6 +147,8 @@ test.describe('Owner — Reviews page', () => {
     await loginAsOwner(page)
     await page.goto('/owner/reviews')
     await expect(page.getByRole('main').locator('h1')).toHaveText('Reviews')
+    // The page opens on "Needs a reply"; these checks cover every review.
+    await page.getByRole('button', { name: 'All reviews' }).click()
   })
 
   test('shows rating summary card with real data', async ({ page }) => {
@@ -172,19 +174,13 @@ test.describe('Owner — Reviews page', () => {
     await expect(rows.nth(2).getByTestId('reply-btn')).not.toBeVisible()
   })
 
-  test('submits reply via dialog and updates row', async ({ page }) => {
+  test('posts an inline reply draft and updates row', async ({ page }) => {
     const firstRow = page.getByTestId('review-row').nth(0)
+    await firstRow.getByRole('textbox').fill('Thank you for your kind words!')
     await firstRow.getByTestId('reply-btn').click()
 
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Reply to review')).toBeVisible()
-
-    await dialog.getByRole('textbox').fill('Thank you for your kind words!')
-    await dialog.getByRole('button', { name: 'Post reply' }).click()
-
-    await expect(dialog).not.toBeVisible()
     await expect(firstRow.getByText('Thank you for your kind words!')).toBeVisible()
+    await expect(firstRow.getByTestId('reply-btn')).not.toBeVisible()
   })
 
   test('shows existing reply in row without Reply button', async ({ page }) => {

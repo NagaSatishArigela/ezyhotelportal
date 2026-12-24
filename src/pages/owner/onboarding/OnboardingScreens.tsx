@@ -28,6 +28,11 @@ import {
   verifyIFSC, pennyDrop, uploadFile, verifyPincode,
 } from '@/lib/portal-api'
 import { completeServerSteps } from '@/lib/onboarding-mapping'
+import { CappedPricePreview } from '@/components/owner/CappedPricePreview'
+import {
+  DEFAULT_RATE_RULES, FIXED_ROOM_TYPE_LABELS, MIN_STAY_OPTIONS, ROOM_TYPE_ORDER,
+  checkRoomRates, minFulldayFor, normaliseMinStay, type FixedRoomType,
+} from '@/lib/pricing-rules'
 import { useNavigate } from '@tanstack/react-router'
 
 // ── Real auto-save hook ─────────────────────────────────────────────────────
@@ -314,7 +319,8 @@ const step2Schema = z.object({
   description:         z.string().min(20, 'Minimum 20 characters'),
   amenities:           z.array(z.string()).min(3, 'Select at least 3 amenities'),
   bookingPolicy:       z.enum(['hourly', 'fullday', 'both']),
-  minBookingHours:     z.number().min(1).max(6),
+  // Each hotel picks 1, 2 or 3 hours (Naga, Dec 25). Default 3.
+  minBookingHours:     z.number().int().min(1).max(3),
   defaultCheckinTime:  z.string(),
   defaultCheckoutTime: z.string(),
 })
@@ -337,7 +343,8 @@ export function Step2RoomsPricing() {
       description: stored?.description ?? '',
       amenities: stored?.amenities ?? [],
       bookingPolicy: stored?.bookingPolicy ?? 'both',
-      minBookingHours: stored?.minBookingHours ?? 2,
+      // Legacy drafts allowed 4–6 h: show them as 3 h instead of silently clamping on save.
+      minBookingHours: normaliseMinStay(stored?.minBookingHours),
       defaultCheckinTime: stored?.defaultCheckinTime ?? '12:00',
       defaultCheckoutTime: stored?.defaultCheckoutTime ?? '12:00',
     },
@@ -368,7 +375,7 @@ export function Step2RoomsPricing() {
   }
 
   const BOOKING_POLICIES = [
-    { value: 'hourly',  label: 'Hourly only',           desc: 'Guests book by the hour (min 1–6h)' },
+    { value: 'hourly',  label: 'Hourly only',           desc: 'Guests book by the hour (minimum 1, 2 or 3 h)' },
     { value: 'fullday', label: 'Full-day only (24h)',    desc: 'Guests book for a full day or overnight' },
     { value: 'both',    label: 'Both hourly & full-day', desc: 'Maximum revenue — offer all options' },
   ]
@@ -537,9 +544,9 @@ export function Step2RoomsPricing() {
         </div>
         {bookingPolicy !== 'fullday' && (
           <div className="mt-4">
-            <FieldWrapper label="Minimum booking duration" hint="Shortest slot guests can book">
-              <Select {...register('minBookingHours', { valueAsNumber: true })} className="w-48">
-                {[1,2,3,4,5,6].map((h) => <option key={h} value={h}>{h} hour{h > 1 ? 's' : ''}</option>)}
+            <FieldWrapper label="Minimum stay" hint="Shortest stay guests can book. Guests then pay by the hour, never more than your full-day price.">
+              <Select {...register('minBookingHours', { valueAsNumber: true })} className="w-48" aria-label="Minimum stay">
+                {MIN_STAY_OPTIONS.map((h) => <option key={h} value={h}>{h} hour{h > 1 ? 's' : ''}</option>)}
               </Select>
             </FieldWrapper>
           </div>
@@ -813,12 +820,8 @@ const ROOM_AMENITIES = [
   'Attached bath', 'Safe', 'Work desk', 'Kitchenette',
 ]
 
-const ROOM_TYPE_OPTIONS = [
-  { value: 'ac',     label: 'AC room' },
-  { value: 'nonac',  label: 'Non-AC room' },
-  { value: 'dorm',   label: 'Dormitory' },
-  { value: 'suite',  label: 'Suite' },
-] as const
+// Room types are fixed (AC, Non-AC, Suite, Dorm) and unique per property.
+const ROOM_TYPE_OPTIONS = ROOM_TYPE_ORDER.map((value) => ({ value, label: FIXED_ROOM_TYPE_LABELS[value] }))
 
 const roomSchema = z.object({
   id:           z.string(),
@@ -829,9 +832,12 @@ const roomSchema = z.object({
   bedType:      z.string().min(1, 'Select bed type'),
   sizeNote:     z.string().optional(),
   amenities:    z.array(z.string()),
-  hourlyRate:   z.number().min(50).optional(),
-  fulldayRate:  z.number().min(500).optional(),
-})
+  hourlyRate:   z.number().int().min(DEFAULT_RATE_RULES.hourlyMinRupees).max(DEFAULT_RATE_RULES.hourlyMaxRupees).optional(),
+  fulldayRate:  z.number().int().min(1).optional(),
+}).refine(
+  (r) => r.hourlyRate == null || r.fulldayRate == null || r.fulldayRate >= minFulldayFor(r.hourlyRate),
+  { path: ['fulldayRate'], message: 'Full-day price must be at least 4× the hourly rate.' },
+)
 
 const houseRulesSchema = z.object({
   couple_friendly:   z.enum(['yes', 'no', 'on_request']),
@@ -848,7 +854,8 @@ const houseRulesSchema = z.object({
 type HouseRulesData = z.infer<typeof houseRulesSchema>
 
 const step4Schema = z.object({
-  rooms:           z.array(roomSchema).min(1, 'Add at least one room type'),
+  rooms:           z.array(roomSchema).min(1, 'Add at least one room type')
+    .refine((rooms) => new Set(rooms.map((r) => r.type)).size === rooms.length, 'Each room type can be added once'),
   smartPricing:    z.boolean(),
   seatingCapacity: z.number().min(50, 'Min 50').max(5000, 'Max 5000').optional(),
   houseRules:      houseRulesSchema,
@@ -898,20 +905,28 @@ const DEFAULT_HOUSE_RULES: HouseRulesData = {
 }
 
 const DEFAULT_ROOMS: RoomData[] = [
-  { id: 'r1', name: 'Standard room', type: 'ac', count: 8, maxOccupancy: 2, bedType: 'King', sizeNote: '220 sqft', amenities: ['AC', 'TV', 'Attached bath'], hourlyRate: 299, fulldayRate: 2999 },
+  { id: 'r1', name: FIXED_ROOM_TYPE_LABELS.ac, type: 'ac', count: 8, maxOccupancy: 2, bedType: 'King', sizeNote: '220 sqft', amenities: ['AC', 'TV', 'Attached bath'], hourlyRate: 299, fulldayRate: 2999 },
 ]
 
-function tiers(base: number) {
-  return [base, Math.round(base * 3.4), Math.round(base * 6.5), Math.round(base * 13)].map(formatINR)
-}
-
-function RoomCard({ room, onUpdate, onDelete, bookingPolicy }: {
+function RoomCard({ room, onUpdate, onDelete, bookingPolicy, usedTypes, minBookingHours }: {
   room: RoomData
   onUpdate: (r: RoomData) => void
   onDelete: () => void
   bookingPolicy: string
+  /** Types taken by the other room cards: each fixed type appears once. */
+  usedTypes: string[]
+  minBookingHours: number
 }) {
   const [open, setOpen] = useState(false)
+  const sellsHourly = bookingPolicy === 'hourly' || bookingPolicy === 'both'
+  const sellsDay = bookingPolicy === 'fullday' || bookingPolicy === 'both'
+  const rates = checkRoomRates(
+    { hourly: sellsHourly ? room.hourlyRate : null, fullday: sellsDay ? room.fulldayRate : null },
+    DEFAULT_RATE_RULES,
+    { requireHourly: sellsHourly, requireFullday: sellsDay },
+  )
+  const typeLabel = FIXED_ROOM_TYPE_LABELS[room.type as FixedRoomType] ?? room.name
+  const setNum = (v: string) => (v === '' ? undefined : Number(v))
   const toggleAmenity = (a: string) => {
     onUpdate({ ...room, amenities: room.amenities.includes(a) ? room.amenities.filter((x) => x !== a) : [...room.amenities, a] })
   }
@@ -920,7 +935,7 @@ function RoomCard({ room, onUpdate, onDelete, bookingPolicy }: {
     <div className="rounded-(--radius-lg) border border-border bg-white shadow-1 overflow-hidden">
       <div className="flex items-center justify-between p-5 cursor-pointer" onClick={() => setOpen((o) => !o)}>
         <div>
-          <p className="font-display font-bold text-navy-900">{room.name}</p>
+          <p className="font-display font-bold text-navy-900">{typeLabel}</p>
           <p className="text-sm text-navy-500 mt-0.5">
             {room.count} rooms · {room.bedType} bed · Max {room.maxOccupancy} guests
             {room.hourlyRate ? ` · ₹${room.hourlyRate}/hr` : ''}
@@ -938,12 +953,18 @@ function RoomCard({ room, onUpdate, onDelete, bookingPolicy }: {
       {open && (
         <div className="border-t border-border p-5 space-y-5">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <FieldWrapper label="Room name">
-              <Input value={room.name} onChange={(e) => onUpdate({ ...room, name: e.target.value })} />
-            </FieldWrapper>
-            <FieldWrapper label="Room type" required>
-              <Select value={room.type} onChange={(e) => onUpdate({ ...room, type: e.target.value as RoomData['type'] })}>
-                {ROOM_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            <FieldWrapper label="Room type" hint="Fixed types: AC, Non-AC, Suite, Dorm" required>
+              <Select
+                value={room.type}
+                aria-label="Room type"
+                onChange={(e) => {
+                  const type = e.target.value as RoomData['type']
+                  onUpdate({ ...room, type, name: FIXED_ROOM_TYPE_LABELS[type] })
+                }}
+              >
+                {ROOM_TYPE_OPTIONS.filter((o) => o.value === room.type || !usedTypes.includes(o.value)).map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
               </Select>
             </FieldWrapper>
             <FieldWrapper label="Total rooms">
@@ -961,33 +982,34 @@ function RoomCard({ room, onUpdate, onDelete, bookingPolicy }: {
 
           {/* Pricing */}
           <div className="grid gap-4 sm:grid-cols-2">
-            {(bookingPolicy === 'hourly' || bookingPolicy === 'both') && (
-              <div>
-                <FieldWrapper label="Hourly rate (₹/hr)" hint="Base rate for short stays" required>
-                  <Input type="number" min={50} value={room.hourlyRate ?? ''} onChange={(e) => onUpdate({ ...room, hourlyRate: Number(e.target.value) })} prefix="₹" />
-                </FieldWrapper>
-                {room.hourlyRate && (
-                  <div className="mt-2">
-                    <p className="text-xs text-navy-500 mb-1.5">Auto-tier preview</p>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {['1h','4h','8h','24h'].map((slot, i) => (
-                        <div key={slot} className="rounded-[8px] bg-navy-50 px-2 py-1.5 text-center">
-                          <p className="text-[10px] text-navy-400">{slot}</p>
-                          <p className="text-xs font-bold text-navy-900">{tiers(room.hourlyRate!)[i]}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+            {sellsHourly && (
+              <FieldWrapper label="Hourly rate (₹/hr)" hint="₹100 to ₹5,000 per hour" error={rates.hourly} required>
+                <Input
+                  type="number" min={DEFAULT_RATE_RULES.hourlyMinRupees} max={DEFAULT_RATE_RULES.hourlyMaxRupees} step={1}
+                  value={room.hourlyRate ?? ''} onChange={(e) => onUpdate({ ...room, hourlyRate: setNum(e.target.value) })}
+                  prefix="₹" aria-label="Hourly rate (₹/hr)" aria-invalid={!!rates.hourly}
+                />
+              </FieldWrapper>
             )}
 
-            {(bookingPolicy === 'fullday' || bookingPolicy === 'both') && (
-              <FieldWrapper label="Full-day rate (₹/24h)" hint="Rate for overnight or full-day stays" required>
-                <Input type="number" min={500} value={room.fulldayRate ?? ''} onChange={(e) => onUpdate({ ...room, fulldayRate: Number(e.target.value) })} prefix="₹" />
+            {sellsDay && (
+              <FieldWrapper label="Full-day price (₹/24h)" hint="At least 4× the hourly rate. 24 hours from check-in." error={rates.fullday} required>
+                <Input
+                  type="number" min={1} step={1}
+                  value={room.fulldayRate ?? ''} onChange={(e) => onUpdate({ ...room, fulldayRate: setNum(e.target.value) })}
+                  prefix="₹" aria-label="Full-day price (₹/24h)" aria-invalid={!!rates.fullday}
+                />
               </FieldWrapper>
             )}
           </div>
+
+          <CappedPricePreview
+            hourlyRupees={sellsHourly ? room.hourlyRate ?? null : null}
+            fulldayRupees={sellsDay ? room.fulldayRate ?? null : null}
+            minBookingHours={minBookingHours}
+            valid={rates.valid}
+            idPrefix={`onboarding-preview-${room.id}`}
+          />
 
           {/* Room amenities */}
           <div>
@@ -1049,18 +1071,22 @@ export function Step4LegalTax() {
     triggerSave({ rooms, smartPricing, seatingCapacity, houseRules } as Record<string, unknown>)
   }, [JSON.stringify(rooms), smartPricing, seatingCapacity, JSON.stringify(houseRules)])
 
+  const minStay = normaliseMinStay(step2Data?.minBookingHours)
+  const freeTypes = ROOM_TYPE_ORDER.filter((t) => !rooms.some((r) => r.type === t))
   const addRoom = () => {
+    const type = freeTypes[0]
+    if (!type) return
     const newRoom: RoomData = {
       id: `r${Date.now()}`,
-      name: 'New room type',
-      type: 'ac',
+      name: FIXED_ROOM_TYPE_LABELS[type],
+      type,
       count: 4,
       maxOccupancy: 2,
       bedType: 'King',
       sizeNote: '',
       amenities: ['AC', 'TV'],
       hourlyRate: bookingPolicy !== 'fullday' ? 399 : undefined,
-      fulldayRate: bookingPolicy !== 'hourly' ? 3999 : undefined,
+      fulldayRate: bookingPolicy !== 'hourly' ? 2999 : undefined,
     }
     setRooms((prev) => [...prev, newRoom])
   }
@@ -1070,7 +1096,7 @@ export function Step4LegalTax() {
 
   return (
     <div className="space-y-6">
-      <StepHeader step={4} title="Rooms & pricing" subtitle="Define your room inventory with hourly and/or full-day rates. Smart tiers auto-generate." />
+      <StepHeader step={4} title="Rooms & pricing" subtitle="Add each room type once (AC, Non-AC, Suite, Dorm) with an hourly rate and a full-day price. Guests pay by the hour, and never more than the full-day price." />
 
       {/* Commission transparency */}
       <div className="rounded-(--radius-lg) border border-primary-200 bg-primary-50 p-5 flex flex-col sm:flex-row gap-4">
@@ -1099,12 +1125,14 @@ export function Step4LegalTax() {
             key={room.id}
             room={room}
             bookingPolicy={bookingPolicy}
+            usedTypes={rooms.filter((r) => r.id !== room.id).map((r) => r.type)}
+            minBookingHours={minStay}
             onUpdate={(updated) => setRooms((prev) => prev.map((r) => r.id === room.id ? updated : r))}
             onDelete={() => setRooms((prev) => prev.filter((r) => r.id !== room.id))}
           />
         ))}
-        <Button variant="outline" type="button" onClick={addRoom} className="w-full">
-          <Plus size={15} className="mr-1" /> Add room type
+        <Button variant="outline" type="button" onClick={addRoom} className="w-full" disabled={freeTypes.length === 0}>
+          <Plus size={15} className="mr-1" /> {freeTypes.length === 0 ? 'All four room types added' : `Add ${FIXED_ROOM_TYPE_LABELS[freeTypes[0]]} rooms`}
         </Button>
       </div>
 

@@ -92,3 +92,29 @@ export function stayLabel(hours: number): string {
 }
 
 export { IST_OFFSET_MIN }
+
+// ── Owner-page helpers (merged from the owner team) ─────────────────────────
+
+export const IST_OFFSET_MINUTES = IST_OFFSET_MIN
+
+/** "12 Dec, 2:30 pm" in IST. */
+export function fmtDateTimeIST(iso: string): string {
+  return new Date(iso).toLocaleString('en-IN', {
+    timeZone: IST_TZ, day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
+  })
+}
+
+/** "12 Dec 2026" in IST. */
+export function fmtDateIST(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-IN', { timeZone: IST_TZ, day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** IST calendar date (YYYY-MM-DD) of an instant. */
+export function istDate(at: Date = new Date()): string {
+  return istDateString(at)
+}
+
+/** "Mon 7" for a YYYY-MM-DD day label. */
+export function shortDayLabel(ymd: string): string {
+  return new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric' })
+}

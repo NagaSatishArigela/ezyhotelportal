@@ -253,7 +253,7 @@ test.describe('Super Admin — Settings', () => {
     await expect(page.getByTestId('commission-pct-input')).toHaveValue('15')
     await expect(page.getByTestId('payout-day-input')).toHaveValue('1')
     await expect(page.getByTestId('min-hours-input')).toHaveValue('1')
-    await expect(page.getByTestId('max-hours-input')).toHaveValue('24')
+    await expect(page.getByTestId('max-stay-days-input')).toHaveValue('7')
     await expect(page.getByTestId('cancellation-window-input')).toHaveValue('24')
   })
 

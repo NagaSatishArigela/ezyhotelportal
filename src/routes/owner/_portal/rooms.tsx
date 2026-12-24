@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { requireApproved } from '@/lib/guardHelpers'
-import { OwnerRoomsPage } from '@/pages/owner/portal/OwnerPortalPages'
+import { OwnerRoomsPage } from '@/pages/owner/portal/OwnerRoomsPage'
 
 export const Route = createFileRoute('/owner/_portal/rooms')({
   beforeLoad: requireApproved,

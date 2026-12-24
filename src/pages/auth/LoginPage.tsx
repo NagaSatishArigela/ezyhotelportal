@@ -175,6 +175,13 @@ export function LoginPage() {
             </Button>
           </form>
 
+          <p className="mt-5 text-center text-sm text-navy-600">
+            Joining a hotel team?{' '}
+            <Link to="/join" className="font-semibold text-primary-700 hover:underline" data-testid="join-team-link">
+              Use your invite code
+            </Link>
+          </p>
+
           {/* Demo accounts — only shown in development builds */}
           {import.meta.env.DEV && (
             <div className="mt-8 pt-6 border-t border-border">
