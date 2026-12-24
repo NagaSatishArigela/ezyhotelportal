@@ -42,9 +42,26 @@ export interface PlatformSettings {
   minBookingHours: number
   maxBookingHours: number
   cancellationWindowHours: number
+  // ── M11: per-hour pricing with a full-day cap ──
+  /** Longest stay, in days (default 7). */
+  maxStayDays?: number
+  hourlyRateMinPaise?: number
+  hourlyRateMaxPaise?: number
+  /** Full-day price must be at least this many times the hourly rate (Decimal, may arrive as a string). */
+  dayToHourlyMinRatio?: number | string
+  /** Unpaid app bookings under 24 h hold the room this long. */
+  shortStayHoldMinutes?: number
+  gstThresholdPaise?: number
+  gstLowPct?: number | string
+  gstHighPct?: number | string
+  gstHourlyBasis?: GstHourlyBasis
+  walkInCommissionPct?: number | string
   updatedAt: string
   updatedBy: string | null
 }
+
+/** Which amount the GST threshold is tested against for stays under 24 h (CA to confirm). */
+export type GstHourlyBasis = 'room_day_price' | 'charged_amount'
 
 export interface CreateAdminPayload {
   name: string
@@ -58,6 +75,16 @@ export interface UpdateSettingsPayload {
   minBookingHours?: number
   maxBookingHours?: number
   cancellationWindowHours?: number
+  maxStayDays?: number
+  hourlyRateMinPaise?: number
+  hourlyRateMaxPaise?: number
+  dayToHourlyMinRatio?: number
+  shortStayHoldMinutes?: number
+  gstThresholdPaise?: number
+  gstLowPct?: number
+  gstHighPct?: number
+  gstHourlyBasis?: GstHourlyBasis
+  walkInCommissionPct?: number
 }
 
 const BASE = '/super-admin'

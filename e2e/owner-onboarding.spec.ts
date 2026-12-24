@@ -206,12 +206,13 @@ test.describe('Happy Path — Owner Onboarding', () => {
     // ── Step 4 ────────────────────────────────────────────────────────────────
     await expectStepHeading(page, 'Rooms & pricing')
 
-    await page.getByText('Standard room').click()
+    await page.getByText(/8 rooms · King bed/).click()
     await expect(page.getByText('Hourly rate (₹/hr)')).toBeVisible()
-    await expect(page.getByText('Full-day rate (₹/24h)')).toBeVisible()
+    await expect(page.getByText('Full-day price (₹/24h)')).toBeVisible()
 
-    await page.getByRole('button', { name: /Add room type/ }).click()
-    await expect(page.getByText('New room type')).toBeVisible()
+    // Room types are fixed and added once each: the next free type is Non-AC.
+    await page.getByRole('button', { name: /Add Non-AC rooms/ }).click()
+    await expect(page.getByText(/4 rooms · King bed/)).toBeVisible()
 
     await page.getByRole('button', { name: /Continue/ }).click()
     await expect(page).toHaveURL('/owner/onboarding/step5', { timeout: 8000 })
@@ -378,9 +379,9 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await page.goto('/owner/onboarding/step4')
     await expectStepHeading(page, 'Rooms & pricing')
 
-    await page.getByText('Standard room').click()
+    await page.getByText(/8 rooms · King bed/).click()
     await expect(page.getByText('Hourly rate (₹/hr)')).toBeVisible()
-    await expect(page.getByText('Full-day rate (₹/24h)')).toBeVisible()
+    await expect(page.getByText('Full-day price (₹/24h)')).toBeVisible()
   })
 
   test('sidebar marks step 1 as completed after advancing to step 2', async ({ page }) => {

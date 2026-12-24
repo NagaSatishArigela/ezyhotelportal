@@ -328,9 +328,11 @@ export function mapStep3(data: PortalStepData): ServerStep3Payload {
     })
   }
 
-  if (typeof s2.minBookingHours === 'number') {
-    const clamped = Math.min(Math.max(Math.round(s2.minBookingHours), 1), 3)
-    out.minBookingHours = String(clamped) as '1' | '2' | '3'
+  // The hotel's minimum stay is 1, 2 or 3 hours. Anything else (legacy 4–6 h
+  // drafts) is NOT silently clamped: it is left out, and the wizard shows 3 h
+  // until the owner confirms a value.
+  if (s2.minBookingHours === 1 || s2.minBookingHours === 2 || s2.minBookingHours === 3) {
+    out.minBookingHours = String(s2.minBookingHours) as '1' | '2' | '3'
   }
   putStr(out, 'defaultCheckinTime', s2.defaultCheckinTime)
   putStr(out, 'defaultCheckoutTime', s2.defaultCheckoutTime)

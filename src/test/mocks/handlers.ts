@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw'
+import { ownerHandlers } from './owner-handlers'
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 
@@ -185,4 +186,6 @@ export const handlers = [
     const body = await request.json()
     return HttpResponse.json({ ...(body as object), updatedAt: new Date().toISOString() })
   }),
+
+  ...ownerHandlers,
 ]

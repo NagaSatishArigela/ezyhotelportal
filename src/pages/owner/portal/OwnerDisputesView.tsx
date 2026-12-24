@@ -5,19 +5,15 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Badge, type BadgeProps } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
-} from '@/components/ui/dialog'
-import { SectionCard } from '@/components/shared/SectionCard'
-import { useAuth } from '@/hooks/useAuth'
-import {
-  ownerDisputesApi,
-  type OwnerDisputeListItem,
-} from '@/lib/api/ownerDisputes'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { useActiveProperty } from '@/hooks/useActiveProperty'
+import { ownerDisputesApi, type OwnerDisputeListItem } from '@/lib/api/ownerDisputes'
+import { apiErrorMessage } from '@/lib/api/ownerPath'
 import type { DisputeCategory, DisputeStatus } from '@/lib/api/adminDisputes'
+import { fmtDateTimeIST } from '@/lib/ist'
+import { NoPropertyNotice, PageHeader, Panel, StatusChip } from './owner-ui'
 
 const PAGE_LIMIT = 20
 
@@ -31,48 +27,38 @@ const CATEGORY_LABELS: Record<DisputeCategory, string> = {
   other: 'Other',
 }
 
-const STATUS_LABELS: Record<DisputeStatus, string> = {
-  filed: 'Filed',
-  under_review: 'Under review',
-  awaiting_hotel_response: 'Awaiting your response',
-  resolved_guest: 'Resolved – guest favour',
-  resolved_hotel: 'Resolved – hotel favour',
-  resolved_partial: 'Resolved – partial refund',
-  resolved_wallet_credit: 'Resolved – wallet credit',
-  escalated: 'Escalated',
-  closed_no_response: 'Closed – no response',
+const STATUS: Record<DisputeStatus, { label: string; tone: 'green' | 'amber' | 'red' | 'grey' }> = {
+  filed: { label: 'Filed', tone: 'amber' },
+  under_review: { label: 'EzyHotels is reviewing', tone: 'amber' },
+  awaiting_hotel_response: { label: 'Waiting for your response', tone: 'red' },
+  resolved_guest: { label: 'Resolved – guest refunded', tone: 'grey' },
+  resolved_hotel: { label: 'Resolved in your favour', tone: 'green' },
+  resolved_partial: { label: 'Resolved – partial refund', tone: 'grey' },
+  resolved_wallet_credit: { label: 'Resolved – wallet credit', tone: 'grey' },
+  escalated: { label: 'Escalated', tone: 'red' },
+  closed_no_response: { label: 'Closed – no response', tone: 'grey' },
 }
 
-const STATUS_BADGE: Record<DisputeStatus, BadgeProps['variant']> = {
-  filed: 'amber',
-  under_review: 'teal',
-  awaiting_hotel_response: 'amber',
-  resolved_guest: 'grey',
-  resolved_hotel: 'green',
-  resolved_partial: 'grey',
-  resolved_wallet_credit: 'grey',
-  escalated: 'red',
-  closed_no_response: 'grey',
+/** "Respond by 26 Dec, 3:00 pm" and whether it has passed. */
+function dueLine(d: OwnerDisputeListItem): { text: string; overdue: boolean } {
+  if (!d.hotelResponseDeadline) return { text: 'Respond within 48 hours of the request.', overdue: false }
+  const overdue = new Date(d.hotelResponseDeadline).getTime() < Date.now()
+  return {
+    text: overdue
+      ? `The response time ended ${fmtDateTimeIST(d.hotelResponseDeadline)} (IST).`
+      : `Respond by ${fmtDateTimeIST(d.hotelResponseDeadline)} (IST).`,
+    overdue,
+  }
 }
-
-function formatDateTime(value: string): string {
-  return new Intl.DateTimeFormat('en-IN', {
-    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-  }).format(new Date(value))
-}
-
-// ---------------------------------------------------------------------------
-// Hotel response dialog
-// ---------------------------------------------------------------------------
 
 const responseSchema = z.object({
-  response: z.string().min(1, 'Required').max(2000),
-  evidenceUrl1: z.string().url('Enter a valid URL').optional().or(z.literal('')),
-  evidenceUrl2: z.string().url('Enter a valid URL').optional().or(z.literal('')),
+  response: z.string().trim().min(1, 'Write your side of the story').max(2000, 'Keep it under 2,000 characters'),
+  evidenceUrl1: z.string().url('Enter a valid link').optional().or(z.literal('')),
+  evidenceUrl2: z.string().url('Enter a valid link').optional().or(z.literal('')),
 })
 
-function HotelResponseDialog({ disputeId, onClose, onSuccess }: {
-  disputeId: string
+function HotelResponseDialog({ dispute, onClose, onSuccess }: {
+  dispute: OwnerDisputeListItem
   onClose: () => void
   onSuccess: () => void
 }) {
@@ -80,12 +66,12 @@ function HotelResponseDialog({ disputeId, onClose, onSuccess }: {
     resolver: zodResolver(responseSchema),
     defaultValues: { response: '', evidenceUrl1: '', evidenceUrl2: '' },
   })
+  const due = dueLine(dispute)
 
   const mutation = useMutation({
-    mutationFn: async () => {
-      const values = form.getValues()
+    mutationFn: async (values: z.infer<typeof responseSchema>) => {
       const evidence = [values.evidenceUrl1, values.evidenceUrl2].filter((url): url is string => Boolean(url))
-      return ownerDisputesApi.submitHotelResponse(disputeId, {
+      return ownerDisputesApi.submitHotelResponse(dispute.id, {
         response: values.response,
         evidence: evidence.length > 0 ? evidence : undefined,
       })
@@ -95,10 +81,7 @@ function HotelResponseDialog({ disputeId, onClose, onSuccess }: {
       onSuccess()
       onClose()
     },
-    onError: (err) => {
-      const message = err instanceof Error ? err.message : 'Failed to submit response'
-      toast.error(message)
-    },
+    onError: (err) => toast.error(apiErrorMessage(err, 'Could not send your response.')),
   })
 
   return (
@@ -106,33 +89,35 @@ function HotelResponseDialog({ disputeId, onClose, onSuccess }: {
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Respond to dispute</DialogTitle>
-          <DialogDescription>Explain your side and attach any supporting evidence (photos, screenshots).</DialogDescription>
+          <DialogDescription>
+            {dispute.disputeRef}{dispute.bookingRef ? ` · ${dispute.bookingRef}` : ''}. {due.text} EzyHotels support decides any refund.
+          </DialogDescription>
         </DialogHeader>
-        <form className="space-y-3" onSubmit={form.handleSubmit(() => mutation.mutate())}>
-          <label className="text-sm font-semibold text-navy-900">
-            Your response
-            <Textarea className="mt-1" {...form.register('response')} />
-            {form.formState.errors.response && (
-              <p className="mt-1 text-xs text-error-600">{form.formState.errors.response.message}</p>
-            )}
-          </label>
-          <label className="text-sm font-semibold text-navy-900">
-            Evidence URL (optional)
-            <Input className="mt-1" placeholder="https://..." {...form.register('evidenceUrl1')} />
-            {form.formState.errors.evidenceUrl1 && (
-              <p className="mt-1 text-xs text-error-600">{form.formState.errors.evidenceUrl1.message}</p>
-            )}
-          </label>
-          <label className="text-sm font-semibold text-navy-900">
-            Evidence URL (optional)
-            <Input className="mt-1" placeholder="https://..." {...form.register('evidenceUrl2')} />
-            {form.formState.errors.evidenceUrl2 && (
-              <p className="mt-1 text-xs text-error-600">{form.formState.errors.evidenceUrl2.message}</p>
-            )}
-          </label>
+        <form className="space-y-3" onSubmit={form.handleSubmit((v) => mutation.mutate(v))} noValidate>
+          <div>
+            <label htmlFor="dispute-response" className="block text-sm font-semibold text-navy-900">Your response</label>
+            <Textarea
+              id="dispute-response"
+              className="mt-1"
+              rows={5}
+              placeholder="e.g. Guest checked in at 2:05 PM and checked out at 8:10 PM (see booking history)."
+              {...form.register('response')}
+            />
+            {form.formState.errors.response && <p role="alert" className="mt-1 text-xs text-error-700">{form.formState.errors.response.message}</p>}
+          </div>
+          <div>
+            <label htmlFor="dispute-ev1" className="block text-sm font-semibold text-navy-900">Link to a photo or document (optional)</label>
+            <Input id="dispute-ev1" className="mt-1" placeholder="https://..." {...form.register('evidenceUrl1')} />
+            {form.formState.errors.evidenceUrl1 && <p role="alert" className="mt-1 text-xs text-error-700">{form.formState.errors.evidenceUrl1.message}</p>}
+          </div>
+          <div>
+            <label htmlFor="dispute-ev2" className="block text-sm font-semibold text-navy-900">Another link (optional)</label>
+            <Input id="dispute-ev2" className="mt-1" placeholder="https://..." {...form.register('evidenceUrl2')} />
+            {form.formState.errors.evidenceUrl2 && <p role="alert" className="mt-1 text-xs text-error-700">{form.formState.errors.evidenceUrl2.message}</p>}
+          </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" loading={mutation.isPending}>Submit response</Button>
+            <Button type="submit" loading={mutation.isPending} className="bg-[#C74800] hover:bg-primary-700">Submit response</Button>
           </div>
         </form>
       </DialogContent>
@@ -140,89 +125,80 @@ function HotelResponseDialog({ disputeId, onClose, onSuccess }: {
   )
 }
 
-// ---------------------------------------------------------------------------
-// View
-// ---------------------------------------------------------------------------
-
 export function OwnerDisputesView() {
-  const { user } = useAuth()
-  const propertyId = user?.propertyId
+  const { propertyId } = useActiveProperty()
   const [page, setPage] = useState(1)
-  const [respondingId, setRespondingId] = useState<string | null>(null)
+  const [responding, setResponding] = useState<OwnerDisputeListItem | null>(null)
   const queryClient = useQueryClient()
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['owner-disputes-list', propertyId, page],
-    queryFn: () => ownerDisputesApi.list(propertyId!, page, PAGE_LIMIT),
+    queryFn: () => ownerDisputesApi.list(propertyId as string, page, PAGE_LIMIT),
     enabled: Boolean(propertyId),
   })
+
+  if (!propertyId) return <NoPropertyNotice />
 
   const items = data?.items ?? []
   const total = data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT))
-
-  function refreshList() {
-    queryClient.invalidateQueries({ queryKey: ['owner-disputes-list', propertyId] })
-  }
+  // Disputes waiting for the hotel first, soonest deadline first.
+  const sorted = [...items].sort((a, b) => {
+    const wa = a.status === 'awaiting_hotel_response' ? 0 : 1
+    const wb = b.status === 'awaiting_hotel_response' ? 0 : 1
+    if (wa !== wb) return wa - wb
+    return (a.hotelResponseDeadline ?? a.filedAt).localeCompare(b.hotelResponseDeadline ?? b.filedAt)
+  })
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-wider text-primary-600">Owner portal</p>
-        <h1 className="font-display text-2xl font-bold text-navy-900">Disputes</h1>
-        <p className="mt-1 text-sm text-navy-500">Guest complaints filed against your property and their resolution status.</p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader title="Disputes" subtitle="Guests raise disputes after a stay. You explain what happened; EzyHotels support decides any refund." />
 
-      <SectionCard title="Disputes">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[700px] text-left text-sm">
-            <caption className="sr-only">Disputes table</caption>
-            <thead className="text-xs font-bold uppercase tracking-wider text-navy-400">
-              <tr>
-                <th scope="col" className="px-4 py-3">Dispute ref</th>
-                <th scope="col" className="px-4 py-3">Booking ref</th>
-                <th scope="col" className="px-4 py-3">Category</th>
-                <th scope="col" className="px-4 py-3">Filed at</th>
-                <th scope="col" className="px-4 py-3">Status</th>
-                <th scope="col" className="px-4 py-3"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {isLoading && (
-                <tr><td colSpan={6} className="px-4 py-10 text-center text-navy-500">Loading disputes…</td></tr>
-              )}
-              {!isLoading && items.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-10 text-center text-navy-500">No disputes have been filed for your property.</td></tr>
-              )}
-              {items.map((item: OwnerDisputeListItem) => (
-                <tr key={item.id} data-testid={`owner-dispute-row-${item.id}`}>
-                  <td className="px-4 py-4 font-mono text-xs font-bold text-navy-900">{item.disputeRef}</td>
-                  <td className="px-4 py-4 font-mono text-xs text-navy-500">{item.bookingRef ?? '—'}</td>
-                  <td className="px-4 py-4 text-navy-700">{CATEGORY_LABELS[item.category]}</td>
-                  <td className="px-4 py-4 text-navy-500">{formatDateTime(item.filedAt)}</td>
-                  <td className="px-4 py-4"><Badge variant={STATUS_BADGE[item.status]}>{STATUS_LABELS[item.status]}</Badge></td>
-                  <td className="px-4 py-4">
-                    {item.status === 'awaiting_hotel_response' && (
-                      <Button size="sm" onClick={() => setRespondingId(item.id)}>Respond</Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {isLoading ? <p role="status" className="text-sm text-navy-500">Loading disputes…</p>
+        : isError ? <p role="alert" className="text-sm text-error-700">Could not load disputes. Refresh the page to try again.</p>
+          : items.length === 0 ? <Panel className="text-center text-sm text-navy-600">No disputes have been filed for this property.</Panel>
+            : sorted.map((d) => {
+              const st = STATUS[d.status] ?? { label: d.status, tone: 'grey' as const }
+              const waiting = d.status === 'awaiting_hotel_response'
+              const due = dueLine(d)
+              return (
+                <article key={d.id} data-testid={`owner-dispute-row-${d.id}`} className="rounded-[14px] border border-border bg-white p-5 shadow-1">
+                  <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+                    <b className="text-navy-900">{CATEGORY_LABELS[d.category] ?? d.category}</b>
+                    <span className="font-mono text-[13px] text-navy-600">{d.disputeRef}{d.bookingRef ? ` · ${d.bookingRef}` : ''}</span>
+                    <StatusChip tone={st.tone} className="ml-auto">{st.label}</StatusChip>
+                  </div>
+                  <p className="mt-1 text-[13px] text-navy-600">Filed {fmtDateTimeIST(d.filedAt)} (IST)</p>
+                  {d.description && <p className="mt-2 text-[15px] text-navy-900">{d.description}</p>}
+                  {d.hotelResponse && (
+                    <div className="mt-2 rounded-[10px] bg-navy-50 px-3 py-2.5 text-sm"><b>Your response:</b> {d.hotelResponse}</div>
+                  )}
+                  {waiting && (
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <p className={due.overdue ? 'text-sm font-semibold text-error-700' : 'text-sm font-semibold text-[#92400E]'}>{due.text}</p>
+                      <Button size="sm" onClick={() => setResponding(d)} className="bg-[#C74800] hover:bg-primary-700" disabled={due.overdue}>Respond</Button>
+                    </div>
+                  )}
+                </article>
+              )
+            })}
 
-        <div className="mt-4 flex items-center justify-between text-xs text-navy-500">
-          <p>{total.toLocaleString('en-IN')} {total === 1 ? 'dispute' : 'disputes'} · page {page} of {totalPages}</p>
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between text-xs text-navy-600">
+          <p>{total.toLocaleString('en-IN')} disputes · page {page} of {totalPages}</p>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</Button>
             <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>Next</Button>
           </div>
         </div>
-      </SectionCard>
+      )}
 
-      {respondingId && (
-        <HotelResponseDialog disputeId={respondingId} onClose={() => setRespondingId(null)} onSuccess={refreshList} />
+      {responding && (
+        <HotelResponseDialog
+          dispute={responding}
+          onClose={() => setResponding(null)}
+          onSuccess={() => queryClient.invalidateQueries({ queryKey: ['owner-disputes-list', propertyId] })}
+        />
       )}
     </div>
   )
