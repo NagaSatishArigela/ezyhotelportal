@@ -54,3 +54,20 @@ export async function mockDemoLogin(page: Page) {
     await route.fulfill({ json: p ? { id: DEMO_PROPERTY_ID, status: p.status, draftStep: null } : { id: null, status: 'draft', draftStep: null } })
   })
 }
+
+/**
+ * Navigate inside the running app without a full page load. Tokens are kept
+ * in memory only, so page.goto() after signing in would sign the user out.
+ * Falls back to page.goto() when no app page is loaded yet.
+ */
+export async function goInApp(page: Page, path: string) {
+  if (!page.url().startsWith('http')) {
+    await page.goto(path)
+    return
+  }
+  await page.evaluate((p) => {
+    window.history.pushState(window.history.state, '', p)
+    window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
+  }, path)
+  await page.waitForURL((url) => url.pathname + url.search === path || url.pathname === path.split('?')[0])
+}

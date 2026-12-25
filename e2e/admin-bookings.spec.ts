@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mockDemoLogin } from './support/mock-session'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type {
   AdminBooking,
   AdminBookingAdminAction,
@@ -318,7 +318,7 @@ test.describe('Admin — Bookings list', () => {
   test.beforeEach(async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
   })
 
   test('shows KPI strip and bookings table', async ({ page }) => {
@@ -361,7 +361,7 @@ test.describe('Admin — Active now', () => {
   test.beforeEach(async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
   })
 
   test('shows checked-in guests on the Active now tab', async ({ page }) => {
@@ -376,7 +376,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('confirmed booking shows void/cancel/refund/flag actions', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-confirmed').click()
     await expect(page.getByRole('heading', { name: 'PPH-B-00010' })).toBeVisible()
@@ -391,7 +391,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('void flow transitions a confirmed booking to voided and refunds it', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-confirmed').click()
     await page.getByRole('button', { name: 'Void' }).click()
@@ -411,7 +411,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('cancel flow transitions a confirmed booking to cancelled', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-confirmed').click()
     await page.getByRole('button', { name: 'Cancel' }).click()
@@ -425,7 +425,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('refund flow supports partial then full refund with double confirmation', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-confirmed').click()
     await page.getByRole('button', { name: 'Refund' }).click()
@@ -462,7 +462,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('checked-in booking shows refund/force-checkout/extend/flag actions', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-checked-in').click()
     await expect(page.getByRole('heading', { name: 'PPH-B-00011' })).toBeVisible()
@@ -476,7 +476,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('force checkout flow transitions a checked-in booking to completed', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-checked-in').click()
     await page.getByRole('button', { name: 'Force checkout' }).click()
@@ -494,7 +494,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('extend flow updates check-out time and total amount', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-checked-in').click()
     await page.getByRole('button', { name: 'Extend' }).click()
@@ -511,7 +511,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('flag and unflag flow toggles the flagged state', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     // Flag an unflagged booking
     await page.getByTestId('booking-row-b-confirmed').click()

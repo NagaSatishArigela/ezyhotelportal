@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mockDemoLogin } from './support/mock-session'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { OwnerDisputeListItem } from '../src/lib/api/ownerDisputes'
 
 const BASE_ITEMS: OwnerDisputeListItem[] = [
@@ -74,7 +74,7 @@ test.describe('Owner — Disputes page', () => {
   test.beforeEach(async ({ page }) => {
     await mockOwnerDisputesApi(page, BASE_ITEMS.map((d) => ({ ...d })))
     await loginAsOwner(page)
-    await page.goto('/owner/disputes')
+    await goInApp(page, '/owner/disputes')
   })
 
   test('shows disputes filed against the property', async ({ page }) => {

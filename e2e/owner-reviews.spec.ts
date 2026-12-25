@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mockDemoLogin } from './support/mock-session'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { ReviewListItem, PropertyRatingSummary } from '../src/lib/api/ownerReviews'
 
 const replyWindowEnd = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString()
@@ -147,7 +147,7 @@ test.describe('Owner — Reviews page', () => {
   test.beforeEach(async ({ page }) => {
     await mockOwnerReviewsApi(page, BASE_REVIEWS.map((r) => ({ ...r })))
     await loginAsOwner(page)
-    await page.goto('/owner/reviews')
+    await goInApp(page, '/owner/reviews')
     await expect(page.getByRole('main').locator('h1')).toHaveText('Reviews')
     // The page opens on "Needs a reply"; these checks cover every review.
     await page.getByRole('button', { name: 'All reviews' }).click()

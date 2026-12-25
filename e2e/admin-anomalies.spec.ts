@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mockDemoLogin } from './support/mock-session'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type {
   Anomaly,
   AdminAnomalyListItem,
@@ -323,7 +323,7 @@ test.describe('Admin — Anomalies tab', () => {
   test.beforeEach(async ({ page }) => {
     await mockAdminAnomaliesApi(page, BASE_ANOMALIES.map((a) => ({ ...a })), BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
     await page.getByRole('button', { name: /Anomalies/ }).click()
   })
 

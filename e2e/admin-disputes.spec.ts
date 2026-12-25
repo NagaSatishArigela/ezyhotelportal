@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mockDemoLogin } from './support/mock-session'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type {
   AdminDisputeListItem,
   Dispute,
@@ -313,7 +313,7 @@ test.describe('Admin — Disputes tab', () => {
   test.beforeEach(async ({ page }) => {
     await mockAdminDisputesApi(page, BASE_DISPUTES.map((d) => ({ ...d })), BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
     await page.getByRole('button', { name: /Disputes/ }).click()
   })
 

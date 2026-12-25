@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mockDemoLogin } from './support/mock-session'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { AdminUser, PlatformStats, PlatformSettings, AdminListResult } from '../src/lib/api/superAdminApi'
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
@@ -169,7 +169,7 @@ test.describe('Super Admin — Dashboard', () => {
 
   test('non-super-admin cannot access super admin routes', async ({ page }) => {
     await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
-    await page.goto('/super-admin/dashboard')
+    await goInApp(page, '/super-admin/dashboard')
     await expect(page).toHaveURL('/login')
   })
 })
@@ -180,7 +180,7 @@ test.describe('Super Admin — Admin Users', () => {
   test.beforeEach(async ({ page }) => {
     await mockSuperAdminApi(page)
     await loginAsSuperAdmin(page)
-    await page.goto('/super-admin/admins')
+    await goInApp(page, '/super-admin/admins')
     await expect(page.getByTestId('super-admin-admins-page')).toBeVisible()
   })
 
@@ -247,7 +247,7 @@ test.describe('Super Admin — Settings', () => {
   test.beforeEach(async ({ page }) => {
     await mockSuperAdminApi(page)
     await loginAsSuperAdmin(page)
-    await page.goto('/super-admin/settings')
+    await goInApp(page, '/super-admin/settings')
     await expect(page.getByTestId('super-admin-settings-page')).toBeVisible()
   })
 

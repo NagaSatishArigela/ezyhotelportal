@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mockDemoLogin } from './support/mock-session'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { OwnerNotification, NotificationsListResult } from '../src/lib/api/ownerNotifications'
 
 function makeNotification(overrides: Partial<OwnerNotification> & { id: string }): OwnerNotification {
@@ -120,7 +120,7 @@ test.describe('Owner — Notifications inbox page', () => {
   test.beforeEach(async ({ page }) => {
     await mockNotificationsApi(page)
     await loginAsOwner(page)
-    await page.goto('/owner/notifications')
+    await goInApp(page, '/owner/notifications')
     await expect(page.getByTestId('notifications-page')).toBeVisible({ timeout: 5000 })
   })
 

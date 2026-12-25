@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mockDemoLogin } from './support/mock-session'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { OwnerPayoutSummary, OwnerPayoutDetail } from '../src/lib/api/ownerPayouts'
 
 function makeSummary(overrides: Partial<OwnerPayoutSummary> & { id: string }): OwnerPayoutSummary {
@@ -82,7 +82,7 @@ test.describe('Owner — Payouts page', () => {
   test.beforeEach(async ({ page }) => {
     await mockOwnerPayoutsApi(page)
     await loginAsOwner(page)
-    await page.goto('/owner/payouts')
+    await goInApp(page, '/owner/payouts')
     await expect(page.getByRole('main').locator('h1')).toHaveText('Payouts')
   })
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mockDemoLogin } from './support/mock-session'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { AdminPayoutBatch, AdminPayoutItem } from '../src/lib/api/adminPayouts'
 
 function makeBatch(overrides: Partial<AdminPayoutBatch> & { id: string }): AdminPayoutBatch {
@@ -142,7 +142,7 @@ test.describe('Admin — Payouts page', () => {
   test.beforeEach(async ({ page }) => {
     await mockAdminPayoutsApi(page)
     await loginAsAdmin(page)
-    await page.goto('/admin/payouts')
+    await goInApp(page, '/admin/payouts')
   })
 
   test('shows KPI summary strip', async ({ page }) => {

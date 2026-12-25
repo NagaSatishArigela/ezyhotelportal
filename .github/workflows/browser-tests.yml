@@ -155,7 +155,15 @@ jobs:
           CI: 'true'
           PW_SCREENSHOT: 'on'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/mocked
-        run: npx playwright test --project=chromium --retries=0 --max-failures=20 --reporter=line,html --output=test-results/mocked
+        run: npx playwright test --project=chromium --retries=0 --max-failures=40 --reporter=line,html --output=test-results/mocked
+
+      - name: Print the page state of failed tests
+        if: failure()
+        working-directory: portal
+        run: |
+          for f in $(find test-results -name error-context.md | head -12); do
+            echo "::group::$f"; head -80 "$f"; echo "::endgroup::"
+          done
 
       - name: Upload the report and screenshots
         if: always()
