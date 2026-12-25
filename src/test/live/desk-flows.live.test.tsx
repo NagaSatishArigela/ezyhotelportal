@@ -34,10 +34,16 @@ async function fillCheckIn(room: string, opts: { foreignCountry?: string } = {})
   await user.type(d.getByLabelText(/Room number/), room)
   if (opts.foreignCountry) {
     await user.selectOptions(d.getByLabelText('ID type'), 'passport')
-    await user.selectOptions(d.getByLabelText('Nationality'), 'Foreign national')
-    await user.type(d.getByLabelText('Country (as on passport)'), opts.foreignCountry)
+    // Listed countries are picked; anything else goes through "Other country".
+    const nationality = d.getByLabelText('Nationality') as HTMLSelectElement
+    if (Array.from(nationality.options).some((o) => o.value === opts.foreignCountry)) {
+      await user.selectOptions(nationality, opts.foreignCountry)
+    } else {
+      await user.selectOptions(nationality, 'Other')
+      await user.type(d.getByLabelText('Country (as on passport)'), opts.foreignCountry)
+    }
   }
-  await user.type(d.getByLabelText('Last 4 digits of ID'), '4321')
+  await user.type(d.getByLabelText(/^Last 4 digits of ID/), '4321')
   const seen = d.queryByLabelText(/I have seen the original ID/)
   if (seen) await user.click(seen)
   await user.click(d.getByRole('button', { name: 'Check in' }))
@@ -142,7 +148,7 @@ describe('desk flows (manager, live)', () => {
     await user.type(d.getByLabelText('Guest name'), 'Desk Walk In')
     await user.type(d.getByLabelText('Mobile number'), '9876512345')
     await user.type(d.getByLabelText(/Room number/), ROOM.walkIn)
-    await user.type(d.getByLabelText('Last 4 digits of ID'), '5678')
+    await user.type(d.getByLabelText(/^Last 4 digits of ID/), '5678')
     const seen = d.queryByLabelText(/I have seen the original ID/)
     if (seen) await user.click(seen)
     await user.click(d.getByLabelText('Hotel UPI'))

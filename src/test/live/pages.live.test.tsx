@@ -11,7 +11,7 @@ const PAGES: Record<Role, { path: string; expectPath?: string | RegExp; contains
     { path: '/owner/availability' }, { path: '/owner/handover' }, { path: '/owner/day-close' }, { path: '/owner/register' },
     { path: '/owner/rooms' }, { path: '/owner/settings' }, { path: '/owner/team' }, { path: '/owner/analytics' },
     { path: '/owner/payouts' }, { path: '/owner/reviews' }, { path: '/owner/disputes' }, { path: '/owner/properties' },
-    { path: '/owner/notifications' }, { path: '/owner/dashboard' }, { path: '/owner/status' },
+    { path: '/owner/notifications' }, { path: '/owner/dashboard', expectPath: '/owner/today' }, { path: '/owner/status' },
   ],
   manager: [
     { path: '/', expectPath: '/owner/today' }, { path: '/owner/today' }, { path: '/owner/bookings' },

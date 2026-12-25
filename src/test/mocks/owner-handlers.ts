@@ -111,7 +111,9 @@ export const ownerHandlers = [
   }),
   http.delete('/api/owner/properties/:pid/team/invites/:inviteId', () => new HttpResponse(null, { status: 204 })),
   http.delete('/api/owner/properties/:pid/team/members/:userId', () => new HttpResponse(null, { status: 204 })),
-  http.post('/api/team/invites/accept', () => HttpResponse.json({ propertyId: 'prop-1', role: 'MANAGER' })),
+  http.post('/api/team/invites/accept', () => HttpResponse.json({
+    property: { id: 'prop-1', name: 'Sample Property', city: 'Hyderabad', status: 'approved', role: 'MANAGER', submissionRef: 'PPH-2026-00010', isActive: true },
+  })),
   http.post('/api/auth/team-invite/register', async ({ request }) => {
     const body = await request.json() as { name: string; email: string }
     return HttpResponse.json({
