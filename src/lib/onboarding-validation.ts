@@ -94,7 +94,8 @@ export type HouseRulesData = z.infer<typeof houseRulesSchema>
 
 export const step4Schema = z.object({
   rooms:           z.array(roomSchema).min(1, 'Add at least one room type')
-    .refine((rooms) => new Set(rooms.map((r) => r.type)).size === rooms.length, 'Each room type can be added once'),
+    // AC, Non-AC and Suite are listed once each; a hostel can list several named dorm rooms.
+    .refine((rooms) => { const fixed = rooms.filter((r) => r.type !== 'dorm').map((r) => r.type); return new Set(fixed).size === fixed.length }, 'Each room type can be added once (dorm rooms can repeat)'),
   seatingCapacity: z.number().min(50, 'Min 50').max(5000, 'Max 5000').optional(),
   houseRules:      houseRulesSchema,
 })

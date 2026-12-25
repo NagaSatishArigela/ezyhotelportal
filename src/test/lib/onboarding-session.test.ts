@@ -82,8 +82,8 @@ it('selects a newly created application and deduplicates concurrent saves', asyn
   vi.mocked(createPropertyDraft).mockResolvedValueOnce('new')
   expect(await Promise.all([ensureApplicationDraft(), ensureApplicationDraft()])).toEqual(['new', 'new'])
   expect(createPropertyDraft).toHaveBeenCalledTimes(1)
-  // The portal role is kept; only the application changes.
-  expect(useAuthStore.getState().user).toMatchObject({ propertyId: 'new', role: 'applicant', onboardingStatus: 'in_progress' })
+  // The portal role (owner; applicants are mapped to it) is kept; only the application changes.
+  expect(useAuthStore.getState().user).toMatchObject({ propertyId: 'new', role: 'owner', onboardingStatus: 'in_progress' })
   expect(usePropertyStore.getState().properties).toEqual([expect.objectContaining({ id: 'new', status: 'draft', role: 'OWNER', isApplicant: true, permissions: [] })])
 })
 it('does not bind an old draft creation response after starting another application', async () => {
@@ -100,5 +100,5 @@ it.each([['in_progress', 'post', '/submit'], ['revision_requested', 'patch', '/r
   vi.mocked(api[method]).mockResolvedValueOnce({ data: { status: 'pending_review' } })
   await submitApplication()
   expect(api[method]).toHaveBeenCalledWith('/properties/p1' + suffix)
-  expect(useAuthStore.getState().user).toMatchObject({ onboardingStatus: 'submitted', propertyId: 'p1', role: 'applicant' })
+  expect(useAuthStore.getState().user).toMatchObject({ onboardingStatus: 'submitted', propertyId: 'p1', role: 'owner' })
 })

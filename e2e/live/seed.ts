@@ -37,7 +37,18 @@ export interface LiveState {
 }
 
 const PHOTO = 'https://picsum.photos/seed/ezy/800/600.jpg'
-const DOC = 'https://example.com/doc.pdf'
+// A tiny valid PDF, uploaded to the server's object storage (MinIO in CI)
+// through a presigned URL, exactly as the onboarding screens do.
+const PDF = new TextEncoder().encode('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n')
+
+async function uploadDocument(propertyId: string, token: string): Promise<string> {
+  const grant = await call<{ uploadUrl: string; url: string }>('POST', '/uploads/presign', {
+    kind: 'document', propertyId, fileName: 'qa-document.pdf', contentType: 'application/pdf', size: PDF.byteLength,
+  }, token)
+  const put = await fetch(grant.uploadUrl, { method: 'PUT', headers: { 'content-type': 'application/pdf' }, body: PDF })
+  if (!put.ok) throw new Error(`Document upload failed: ${put.status} ${(await put.text()).slice(0, 200)}`)
+  return grant.url
+}
 
 function step1(name: string) {
   return {
@@ -81,7 +92,7 @@ const STEP4 = {
     category, url: PHOTO, isPrimary: i === 0, sortOrder: i,
   })),
 }
-const STEP5 = {
+const STEP5_BASE = {
   legalBusinessName: 'Demo Owner',
   pan: 'ABCPD1234E',
   bankAccountNumber: '123456789012',
@@ -89,14 +100,8 @@ const STEP5 = {
   accountHolderName: 'Demo Owner',
   tcAccepted: true,
   formCAcknowledged: true,
-  documents: [
-    { type: 'pan_card', url: DOC },
-    { type: 'id_proof', url: DOC },
-    { type: 'rental_agreement', url: DOC },
-    { type: 'cancelled_cheque', url: DOC },
-    { type: 'fire_safety_cert', url: DOC },
-  ],
 }
+const DOCUMENT_TYPES = ['pan_card', 'id_proof', 'rental_agreement', 'cancelled_cheque', 'fire_safety_cert']
 
 async function propertyFor(owner: string, name: string, approve: boolean, adminToken: string): Promise<string> {
   const mine = await call<{ id: string; name: string; status: string }[]>('GET', '/me/properties', undefined, owner)
@@ -108,7 +113,9 @@ async function propertyFor(owner: string, name: string, approve: boolean, adminT
   await call('PATCH', `/properties/${id}/step/2`, STEP2, owner)
   await call('PATCH', `/properties/${id}/step/3`, STEP3, owner)
   await call('PATCH', `/properties/${id}/step/4`, STEP4, owner)
-  await call('PATCH', `/properties/${id}/step/5`, STEP5, owner)
+  const documents = []
+  for (const type of DOCUMENT_TYPES) documents.push({ type, url: await uploadDocument(id, owner) })
+  await call('PATCH', `/properties/${id}/step/5`, { ...STEP5_BASE, documents }, owner)
   await call('POST', `/properties/${id}/submit`, {}, owner)
   await call('POST', `/admin/properties/${id}/approve`, {}, adminToken)
   return id

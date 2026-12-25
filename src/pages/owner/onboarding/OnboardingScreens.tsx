@@ -988,7 +988,8 @@ export function Step4LegalTax() {
     const newRoom: RoomData = {
       id: `r${Date.now()}`,
       name: 'New room type',
-      type: isDormitory ? 'dorm' : 'ac',
+      // Next room type not listed yet (AC, Non-AC, Suite), then dorm rooms.
+      type: isDormitory ? 'dorm' : (['ac', 'nonac', 'suite'] as const).find((t) => !rooms.some((r) => r.type === t)) ?? 'dorm',
       dormitory: isDormitory ? { linenProvided: [] } : undefined,
       count: 4,
       maxOccupancy: 2,

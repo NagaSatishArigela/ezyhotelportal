@@ -60,6 +60,18 @@ const authStateStorage = {
   },
 }
 
+/**
+ * The partner portal has two partner roles: owner (also an applicant whose
+ * hotel is not approved yet) and manager (any hotel staff, including
+ * develop's HOTEL_ADMIN and STAFF). Sessions or callers that still use the
+ * older role names are mapped here, so every guard sees one vocabulary.
+ */
+export function withPartnerRole(user: User): User {
+  if (user.role === 'applicant') return { ...user, role: 'owner' }
+  if (user.role === 'hotel_admin' || user.role === 'staff') return { ...user, role: 'manager' }
+  return user
+}
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
@@ -69,13 +81,14 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       rememberMe: false,
 
-      setAuth: (user, token, rememberMe = false, refreshToken?) => {
-        if (user.role === 'owner' || user.role === 'applicant')
+      setAuth: (incoming, token, rememberMe = false, refreshToken?) => {
+        const user = withPartnerRole(incoming)
+        if (user.role === 'owner')
           useOnboardingStore.getState().bindOwner(user.id, user.propertyId)
         set({ user, token, refreshToken: refreshToken ?? null, isAuthenticated: true, rememberMe })
       },
 
-      setUser: (user) => set({ user }),
+      setUser: (user) => set({ user: withPartnerRole(user) }),
       setToken: (token) => set({ token }),
 
       setRefreshToken: (refreshToken) => set({ refreshToken }),

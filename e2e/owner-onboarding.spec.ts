@@ -93,6 +93,8 @@ async function loginAsOwner(page: Page) {
   await page.getByTestId('password-input').fill('demo1234')
   await page.getByTestId('login-button').click()
   await expect(page).toHaveURL('/owner/onboarding/step1', { timeout: 8000 })
+  // Step 1 opens on the documents checklist; the identity form follows.
+  await page.getByRole('button', { name: 'Start listing' }).click()
 }
 
 /**
