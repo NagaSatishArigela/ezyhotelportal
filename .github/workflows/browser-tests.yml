@@ -4,9 +4,8 @@
 # - "live" (1366px) and "live-phone" (390px): the specs in e2e/live/, which run
 #   every role against a real server + Postgres + Redis started in this job.
 #
-# The server is checked out from ezyhotelserver at SERVER_REF. Festival prices
-# need the server's feat/festival-pricing branch; switch SERVER_REF to master
-# once that server PR merges.
+# The server is checked out from ezyhotelserver at SERVER_REF (master, where
+# the server PRs are merged).
 #
 # Every secret and seed password below is generated per run and only lives in
 # this job. Nothing is deployed and no real payment gateway is used (sandbox).
@@ -19,7 +18,7 @@ on:
       server_ref:
         description: ezyhotelserver branch or commit to test against
         required: false
-        default: feat/festival-pricing
+        default: master
 
 permissions:
   contents: read
@@ -29,7 +28,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SERVER_REF: ${{ github.event.inputs.server_ref || 'feat/festival-pricing' }}
+  SERVER_REF: ${{ github.event.inputs.server_ref || 'master' }}
 
 jobs:
   playwright:
