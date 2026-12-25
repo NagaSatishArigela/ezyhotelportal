@@ -10,7 +10,7 @@ import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { apiErrorMessage } from '@/lib/api-error'
 import { downloadCsv, toCsv } from '@/lib/desk/csv'
 import { inr } from '@/lib/desk/labels'
-import { formatISTDay, formatISTTime, istDateString, istToISO } from '@/lib/ist'
+import { addDays, formatISTDay, formatISTTime, istDateString, istToISO } from '@/lib/ist'
 import { cn } from '@/lib/utils'
 
 function rowsOf(p: DayClosePreview): { k: string; v: string; alert?: boolean }[] {
@@ -49,7 +49,7 @@ export function DayClosePage() {
     onSuccess: () => {
       refreshPropertyViews(qc, propertyId)
       setConfirm(false)
-      toast.success('Day closed · report emailed to the owner')
+      toast.success('Day closed')
     },
     onError: (err) => setError(apiErrorMessage(err)),
   })
@@ -95,8 +95,10 @@ export function DayClosePage() {
 
           {data.closed ? (
             <p className="rounded-[10px] bg-success-50 px-4 py-3 text-sm font-semibold text-success-700">
-              ✓ Closed{data.closedAt ? ` at ${formatISTTime(data.closedAt)}` : ''}{data.closedBy ? ` by ${data.closedBy}` : ''} · report emailed to the owner
+              ✓ Closed{data.closedAt ? ` at ${formatISTTime(data.closedAt)}` : ''}{data.closedBy ? ` by ${data.closedBy}` : ''}
             </p>
+          ) : date < addDays(istDateString(), -1) ? (
+            <p className="desk-noprint text-sm text-navy-600">Only today and yesterday can be closed. You can still read this day's report.</p>
           ) : (
             <div className="desk-noprint flex flex-col gap-2">
               {warn && <p className="rounded-[10px] bg-warning-50 px-4 py-2.5 text-sm font-semibold text-warning-800">Before closing: {warn}</p>}
@@ -112,7 +114,7 @@ export function DayClosePage() {
         open={confirm}
         onOpenChange={setConfirm}
         title="Close the day?"
-        description="The day report is emailed to the owner. Bookings stay editable."
+        description="The day is marked closed with these totals. Bookings stay editable."
         error={error}
         confirmLabel="Close day"
         confirmTone="dark"

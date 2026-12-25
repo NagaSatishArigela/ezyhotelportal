@@ -38,26 +38,28 @@ describe('shift flows (live)', () => {
     o.view.unmount()
   })
 
-  it('close an earlier day from the day report', async () => {
+  it('closes yesterday from the day report, and refuses older days', async () => {
     const owner = await serverToken('owner@ezyhotels.com', 'Owner@123!')
-    // A day that is not closed yet, counting back from 30 days ago (a new one each run).
-    let date = addDays(istDateString(), -30)
-    for (let i = 0; i < 300; i++) {
-      const p = await server<{ closed: boolean }>('GET', `/owner/properties/${st.mainPropertyId}/desk/day-close?date=${date}`, undefined, owner)
-      if (!p.closed) break
-      date = addDays(date, -1)
-    }
+    const date = addDays(istDateString(), -1)
+    const before = await server<{ closed: boolean }>('GET', `/owner/properties/${st.mainPropertyId}/desk/day-close?date=${date}`, undefined, owner)
     await signIn('owner')
     switchProperty(st.mainPropertyId)
     const v = await visit('/owner/day-close')
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: date } })
     await waitForNetwork()
-    await user.click(screen.getByRole('button', { name: /Close the day/ }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close day' }))
-    await waitForNetwork()
+    if (!before.closed) {
+      await user.click(screen.getByRole('button', { name: /Close the day/ }))
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close day' }))
+      await waitForNetwork()
+    }
     expect(failures).toEqual([])
     const after = await server<{ closed: boolean }>('GET', `/owner/properties/${st.mainPropertyId}/desk/day-close?date=${date}`, undefined, owner)
     expect(after.closed).toBe(true)
+    fireEvent.change(screen.getByLabelText('Date'), { target: { value: addDays(istDateString(), -30) } })
+    await waitForNetwork()
+    expect(screen.queryByRole('button', { name: /Close the day/ })).toBeNull()
+    // Either earlier QA runs closed that day, or the page says it can't be closed.
+    expect(screen.queryByText(/Only today and yesterday can be closed/) ?? screen.queryByText(/✓ Closed/)).not.toBeNull()
     v.view.unmount()
   })
 })
