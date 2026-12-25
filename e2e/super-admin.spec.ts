@@ -222,6 +222,8 @@ test.describe('Super Admin — Admin Users', () => {
     await page.getByTestId('create-admin-btn').click()
     await page.getByTestId('name-input').fill('New Admin')
     await page.getByTestId('phone-input').fill('9876543210')
+    // An email is required (develop): admins sign in with it.
+    await page.getByTestId('email-input').fill('new.admin@ezyhotels.test')
     await page.getByTestId('confirm-create-btn').click()
     // Toast appears and dialog closes
     await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 3000 })

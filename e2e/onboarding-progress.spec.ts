@@ -39,7 +39,7 @@ test('walk all seven screens, revisit completed steps, and resume without local 
   const complete = async (step: number) => {
     const row = page.locator('[data-step="' + step + '"]')
     await expect(row).toHaveAttribute('data-completed', 'true')
-    await expect(row.locator('div').first()).toHaveCSS('background-color', 'rgb(239, 106, 0)')
+    await expect(row.locator('div').first()).toHaveCSS('background-color', 'rgb(240, 90, 0)')
   }
   await fill('ownerName', 'Test Owner')
   await fill('phone', '9000000001')
