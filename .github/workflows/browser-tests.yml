@@ -72,10 +72,12 @@ jobs:
       # they do against real object storage. Nothing leaves the runner.
       - name: Start object storage for uploads
         run: |
-          python3 -m pip install --quiet "moto[server]"
-          nohup moto_server -H 127.0.0.1 -p 9000 > "$RUNNER_TEMP/s3.log" 2>&1 &
-          for i in $(seq 1 30); do
+          python3 -m venv "$RUNNER_TEMP/s3env"
+          "$RUNNER_TEMP/s3env/bin/pip" install --quiet "moto[server]"
+          nohup "$RUNNER_TEMP/s3env/bin/moto_server" -H 127.0.0.1 -p 9000 > "$RUNNER_TEMP/s3.log" 2>&1 &
+          for i in $(seq 1 120); do
             curl -s -o /dev/null http://127.0.0.1:9000/ && break
+            [ "$i" = 120 ] && { echo "S3 stand-in did not start"; cat "$RUNNER_TEMP/s3.log"; exit 1; }
             sleep 1
           done
           AWS_ACCESS_KEY_ID=ezyhotels-ci AWS_SECRET_ACCESS_KEY=ezyhotels-ci-secret AWS_DEFAULT_REGION=us-east-1 \
