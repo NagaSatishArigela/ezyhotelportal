@@ -257,7 +257,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
     // ── Step 5 ────────────────────────────────────────────────────────────────
     await expectStepHeading(page, 'Documents & KYC')
 
-    // entity=llp + hasGST=true → 7 required docs
+    // entity=llp + hasGST=true: PAN, ownership, cheque, LLP agreement, incorporation and business licence are required
     await uploadDoc(page, 'PAN card', 'pan')
     await uploadDoc(page, 'Property ownership / lease', 'ownership')
     await uploadDoc(page, 'Cancelled cheque', 'cheque')
@@ -265,6 +265,8 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await uploadDoc(page, 'Fire safety certificate', 'fire')
     await uploadDoc(page, 'LLP agreement', 'llp')
     await uploadDoc(page, 'Certificate of incorporation', 'incorporation')
+    // develop: a business licence is required for every listing.
+    await uploadDoc(page, 'Business licence (trade / municipal / panchayat / government-issued business proof)', 'trade')
 
     await page.getByRole('button', { name: /Continue/ }).click()
     await expect(page).toHaveURL('/owner/onboarding/step6', { timeout: 8000 })
