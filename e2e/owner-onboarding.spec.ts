@@ -6,7 +6,7 @@
  * so there is no per-test addInitScript cleanup.
  *
  * JS-level mocks already in portal-api.ts (no page.route needed):
- *   verifyIFSC, pennyDrop, uploadDocument, verifyPincode
+ *   verifyIFSC, verifyPincode (photos and documents go through the mocked upload URL)
  */
 
 import { test, expect, type Page } from '@playwright/test'
@@ -21,6 +21,23 @@ const MOCK_JWT =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9' +
   '.eyJzdWIiOiJ1c2VyLTAwMSIsImlhdCI6MTcxOTIzNjAwMCwiZXhwIjo5OTk5OTk5OTk5fQ' +
   '.fake-sig'
+
+// 1×1 transparent PNG
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')
+
+function mockPhoto(name: string) {
+  return { name: `${name}.png`, mimeType: 'image/png', buffer: PNG }
+}
+
+/** Owner whose draft property already exists, so photo and document uploads have somewhere to go. */
+async function withExistingDraft(page: Page) {
+  await page.route('**/api/me/properties', async (route) => {
+    await route.fulfill({ json: [{ id: DRAFT_ID, name: 'The Park Oaks', city: 'Bengaluru', status: 'draft', role: 'OWNER', submissionRef: null, isActive: true }] })
+  })
+  await page.route('**/api/me/property-status', async (route) => {
+    await route.fulfill({ json: { id: DRAFT_ID, status: 'draft', draftStep: null } })
+  })
+}
 
 function mockPdf(name: string) {
   return { name: `${name}.pdf`, mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.4 ${name}`) }
@@ -83,6 +100,24 @@ async function setupApiMocks(page: Page) {
     })
   })
 
+  // Photos and documents: the portal asks for a signed upload URL, then PUTs the file there.
+  let uploadN = 0
+  await page.route('**/api/uploads/presign', async (route) => {
+    const { fileName } = (route.request().postDataJSON() ?? {}) as { fileName?: string }
+    uploadN += 1
+    await route.fulfill({
+      json: {
+        uploadUrl: `https://uploads.test/put/${uploadN}`,
+        url: `https://cdn.test/files/${uploadN}-${encodeURIComponent(fileName ?? 'file')}`,
+        key: `k-${uploadN}`,
+      },
+    })
+  })
+  await page.route('https://uploads.test/**', async (route) => { await route.fulfill({ status: 200, body: '' }) })
+  await page.route('https://cdn.test/**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'image/png', body: PNG })
+  })
+
   await page.route('**/api/auth/refresh-token', async (route) => {
     await route.fulfill({ json: { accessToken: MOCK_JWT, refreshToken: MOCK_JWT } })
   })
@@ -101,7 +136,7 @@ async function loginAsOwner(page: Page) {
 
 async function uploadDoc(page: Page, ariaLabel: string, docName: string) {
   await page.locator(`input[type="file"][aria-label="${ariaLabel}"]`).setInputFiles(mockPdf(docName))
-  await expect(page.getByText(`${docName}.pdf`)).toBeVisible({ timeout: 6000 })
+  await expect(page.getByText(`${docName}.pdf`).first()).toBeVisible({ timeout: 6000 })
 }
 
 // ── Test suite setup ─────────────────────────────────────────────────────────
@@ -117,7 +152,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('Happy Path — Owner Onboarding', () => {
 
   test('full 7-step wizard — all media, docs, consent → successful submission', async ({ page }) => {
-    // 7 steps + 6 doc uploads (1.2s each) + IFSC (700ms) + penny drop (2s) exceeds 30s default
+    // 7 steps, photo and document uploads and the IFSC look-up exceed the 30s default
     test.setTimeout(90_000)
     await loginAsOwner(page)
 
@@ -165,12 +200,10 @@ test.describe('Happy Path — Owner Onboarding', () => {
     // Use h1 filter — sidebar also shows "Media & gallery" causing strict-mode violation
     await expectStepHeading(page, 'Media & gallery')
 
-    for (let i = 1; i <= 5; i++) {
-      await page.getByText('Drag photos here or click to upload').click()
-      const label = i === 1 ? '1 photo uploaded' : `${i} photos uploaded`
-      await expect(page.getByText(label)).toBeVisible()
-    }
-    await expect(page.getByText('4 / 4 required')).toBeVisible()
+    await page.locator('input[type="file"][aria-label="Add Exterior / entrance photos"]').setInputFiles(mockPhoto('front'))
+    await expect(page.getByText('1 photo(s) uploaded')).toBeVisible({ timeout: 6000 })
+    await page.locator('input[type="file"][aria-label="Add Rooms photos"]').setInputFiles([mockPhoto('room-1'), mockPhoto('room-2')])
+    await expect(page.getByText('2 photo(s) uploaded')).toBeVisible({ timeout: 6000 })
 
     await page.locator('textarea').fill('Photos taken post-renovation in April 2026.')
 
@@ -194,13 +227,14 @@ test.describe('Happy Path — Owner Onboarding', () => {
     // ── Step 5 ────────────────────────────────────────────────────────────────
     await expectStepHeading(page, 'Documents & KYC')
 
-    // entity=llp + hasGST=true → 6 required docs
-    await uploadDoc(page, 'PAN card *', 'pan')
-    await uploadDoc(page, 'Property ownership / lease *', 'ownership')
-    await uploadDoc(page, 'Cancelled cheque *', 'cheque')
-    await uploadDoc(page, 'GST certificate *', 'gst')
-    await uploadDoc(page, 'Trade license *', 'trade')
-    await uploadDoc(page, 'Director / Partner ID proof *', 'director')
+    // entity=llp + hasGST=true → 7 required docs
+    await uploadDoc(page, 'PAN card', 'pan')
+    await uploadDoc(page, 'Property ownership / lease', 'ownership')
+    await uploadDoc(page, 'Cancelled cheque', 'cheque')
+    await uploadDoc(page, 'GST certificate', 'gst')
+    await uploadDoc(page, 'Fire safety certificate', 'fire')
+    await uploadDoc(page, 'LLP agreement', 'llp')
+    await uploadDoc(page, 'Certificate of incorporation', 'incorporation')
 
     await page.getByRole('button', { name: /Continue/ }).click()
     await expect(page).toHaveURL('/owner/onboarding/step6', { timeout: 8000 })
@@ -214,11 +248,8 @@ test.describe('Happy Path — Owner Onboarding', () => {
 
     await page.getByPlaceholder('HDFC0001234').fill('HDFC0001234')
     await page.getByPlaceholder('HDFC0001234').blur()
-    await expect(page.getByPlaceholder('Auto-filled from IFSC')).toHaveValue('HDFC Bank', { timeout: 3000 })
+    await expect(page.getByPlaceholder('e.g. HDFC Bank')).toHaveValue('HDFC Bank', { timeout: 3000 })
     await expect(page.getByText(/Connaught Place/)).toBeVisible()
-
-    await page.getByRole('button', { name: 'Verify now' }).click()
-    await expect(page.getByText('Verified', { exact: true })).toBeVisible({ timeout: 5000 })
 
     await page.locator('select[name="settlementPreference"]').selectOption('weekly')
 
@@ -327,24 +358,21 @@ test.describe('Happy Path — Owner Onboarding', () => {
 
     await page.getByPlaceholder('HDFC0001234').fill('SBIN0001234')
     await page.getByPlaceholder('HDFC0001234').blur()
-    await expect(page.getByPlaceholder('Auto-filled from IFSC')).toHaveValue(
+    await expect(page.getByPlaceholder('e.g. HDFC Bank')).toHaveValue(
       'State Bank of India', { timeout: 3000 }
     )
     await expect(page.getByText(/MG Road/)).toBeVisible()
   })
 
-  test('penny drop shows Verified badge after 2-second mock confirmation', async ({ page }) => {
+  test('bank step asks the owner to check the details and claims no verification', async ({ page }) => {
     await loginAsOwner(page)
     await goInApp(page, '/owner/onboarding/step6')
     await expectStepHeading(page, 'Bank & payouts')
 
-    await page.getByPlaceholder('HDFC0001234').fill('HDFC0001234')
-    await page.getByPlaceholder('HDFC0001234').blur()
-    await expect(page.getByPlaceholder('Auto-filled from IFSC')).toHaveValue('HDFC Bank', { timeout: 3000 })
-
-    await page.getByRole('button', { name: 'Verify now' }).click()
-    await expect(page.getByText('Verified', { exact: true })).toBeVisible({ timeout: 5000 })
-    await expect(page.getByRole('button', { name: 'Verify now' })).not.toBeVisible({ timeout: 3000 })
+    // No bank-verification provider is connected yet, so the wizard must not show a fake "Verified".
+    await expect(page.getByText('Check these details carefully')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Verify now' })).toHaveCount(0)
+    await expect(page.getByText('Verified', { exact: true })).toHaveCount(0)
   })
 
   test('step 4 with "both" policy shows Hourly rate and Full-day rate fields', async ({ page }) => {
@@ -371,6 +399,66 @@ test.describe('Happy Path — Owner Onboarding', () => {
 // ══════════════════════════════════════════════════════════════════════════════
 // NEGATIVE PATHS
 // ══════════════════════════════════════════════════════════════════════════════
+
+test.describe('Uploads — photos and KYC documents', () => {
+
+  test.beforeEach(async ({ page }) => {
+    await withExistingDraft(page)
+    await loginAsOwner(page)
+  })
+
+  test('Step 3: photos upload into their category and the first becomes the cover', async ({ page }) => {
+    await goInApp(page, '/owner/onboarding/step3')
+    await expectStepHeading(page, 'Media & gallery')
+
+    await page.locator('input[type="file"][aria-label="Add Exterior / entrance photos"]').setInputFiles(mockPhoto('front'))
+    await expect(page.getByText('1 photo(s) uploaded')).toBeVisible({ timeout: 6000 })
+    await expect(page.getByText('Cover').first()).toBeVisible()
+
+    await page.locator('input[type="file"][aria-label="Add Rooms photos"]').setInputFiles([mockPhoto('r1'), mockPhoto('r2')])
+    await expect(page.getByText('2 photo(s) uploaded')).toBeVisible({ timeout: 6000 })
+  })
+
+  test('Step 3: Continue without photos is blocked with a message', async ({ page }) => {
+    await goInApp(page, '/owner/onboarding/step3')
+    await expectStepHeading(page, 'Media & gallery')
+    await page.getByRole('button', { name: /Continue/ }).click()
+    await expect(page.getByText('Add at least one photo before continuing.')).toBeVisible({ timeout: 3000 })
+    await expect(page).toHaveURL('/owner/onboarding/step3')
+  })
+
+  test('Step 5: oversized file (>10MB) shows size error in uploader', async ({ page }) => {
+    await goInApp(page, '/owner/onboarding/step5')
+    await expectStepHeading(page, 'Documents & KYC')
+
+    const oversized = Buffer.alloc(11 * 1024 * 1024, 0)
+    await page.locator('input[type="file"][aria-label="PAN card"]').setInputFiles({
+      name: 'huge.pdf',
+      mimeType: 'application/pdf',
+      buffer: oversized,
+    })
+    await expect(page.getByText('File too large. Max 10MB.')).toBeVisible({ timeout: 2000 })
+  })
+
+  test('Step 5: valid document upload shows filename and success toast', async ({ page }) => {
+    await goInApp(page, '/owner/onboarding/step5')
+    await expectStepHeading(page, 'Documents & KYC')
+
+    await page.locator('input[type="file"][aria-label="PAN card"]').setInputFiles(mockPdf('my-pan'))
+    await expect(page.getByText('my-pan.pdf').first()).toBeVisible({ timeout: 6000 })
+    await expect(page.getByText('PAN card uploaded')).toBeVisible({ timeout: 6000 })
+  })
+
+  test('Step 5: Remove resets the uploader to its empty state', async ({ page }) => {
+    await goInApp(page, '/owner/onboarding/step5')
+    await expectStepHeading(page, 'Documents & KYC')
+
+    await page.locator('input[type="file"][aria-label="PAN card"]').setInputFiles(mockPdf('my-pan'))
+    await expect(page.getByRole('button', { name: 'Remove PAN card' })).toBeVisible({ timeout: 6000 })
+    await page.getByRole('button', { name: 'Remove PAN card' }).click()
+    await expect(page.getByRole('button', { name: 'Upload PAN card' })).toBeVisible({ timeout: 3000 })
+  })
+})
 
 test.describe('Negative Paths — Validation & Error States', () => {
 
@@ -416,75 +504,6 @@ test.describe('Negative Paths — Validation & Error States', () => {
     await expect(page.getByPlaceholder('Auto-filled').nth(1)).toHaveValue('Maharashtra')
   })
 
-  // ── Step 3: photo gallery ─────────────────────────────────────────────────
-
-  test('Step 3: gallery starts at 0 / 4 required', async ({ page }) => {
-    await goInApp(page, '/owner/onboarding/step3')
-    await expect(page.getByText('0 / 4 required')).toBeVisible()
-  })
-
-  test('Step 3: gallery badge increments with each photo click', async ({ page }) => {
-    await goInApp(page, '/owner/onboarding/step3')
-
-    await page.getByText('Drag photos here or click to upload').click()
-    await expect(page.getByText('1 / 4 required')).toBeVisible()
-
-    await page.getByText('Drag photos here or click to upload').click()
-    await expect(page.getByText('2 / 4 required')).toBeVisible()
-  })
-
-  test('Step 3: each upload click shows "Photo uploaded successfully" toast', async ({ page }) => {
-    await goInApp(page, '/owner/onboarding/step3')
-    await page.getByText('Drag photos here or click to upload').click()
-    await expect(page.getByText('Photo uploaded successfully')).toBeVisible({ timeout: 2000 })
-  })
-
-  test('Step 3: 4 photos turns gallery badge green', async ({ page }) => {
-    await goInApp(page, '/owner/onboarding/step3')
-    for (let i = 0; i < 4; i++) {
-      await page.getByText('Drag photos here or click to upload').click()
-    }
-    await expect(page.getByText('4 / 4 required')).toBeVisible()
-  })
-
-  // ── Step 5: document uploader ─────────────────────────────────────────────
-
-  test('Step 5: oversized file (>10MB) shows size error in uploader', async ({ page }) => {
-    await goInApp(page, '/owner/onboarding/step5')
-    await expectStepHeading(page, 'Documents & KYC')
-
-    const oversized = Buffer.alloc(11 * 1024 * 1024, 0)
-    await page.locator('input[type="file"][aria-label="PAN card *"]').setInputFiles({
-      name: 'huge.pdf',
-      mimeType: 'application/pdf',
-      buffer: oversized,
-    })
-    await expect(page.getByText('File too large. Max 10MB.')).toBeVisible({ timeout: 2000 })
-  })
-
-  test('Step 5: valid document upload shows filename and success toast', async ({ page }) => {
-    await goInApp(page, '/owner/onboarding/step5')
-    await expectStepHeading(page, 'Documents & KYC')
-
-    await page.locator('input[type="file"][aria-label="PAN card *"]').setInputFiles(mockPdf('my-pan'))
-    await expect(page.getByText('my-pan.pdf')).toBeVisible({ timeout: 6000 })
-    await expect(page.getByText('PAN card uploaded')).toBeVisible({ timeout: 6000 })
-  })
-
-  test('Step 5: clicking Remove file resets uploader to idle state', async ({ page }) => {
-    await goInApp(page, '/owner/onboarding/step5')
-    await expectStepHeading(page, 'Documents & KYC')
-
-    await page.locator('input[type="file"][aria-label="PAN card *"]').setInputFiles(mockPdf('my-pan'))
-    // Wait for success state (Remove button only appears when upload is complete)
-    await expect(page.locator('button[aria-label="Remove file"]').first()).toBeVisible({ timeout: 6000 })
-
-    // Use locator('button[aria-label=...]') to target the actual <button>, not the
-    // outer <div role="button"> whose accessible name also includes "Remove file"
-    await page.locator('button[aria-label="Remove file"]').first().click()
-    await expect(page.getByText('Click or drag to upload').first()).toBeVisible({ timeout: 3000 })
-  })
-
   // ── Step 6: IFSC & bank ───────────────────────────────────────────────────
 
   test('Step 6: unknown IFSC (valid format, not in mock) shows "IFSC not found" error', async ({ page }) => {
@@ -493,7 +512,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
 
     await page.getByPlaceholder('HDFC0001234').fill('UNKN0999999')
     await page.getByPlaceholder('HDFC0001234').blur()
-    await expect(page.getByText(/IFSC not found/)).toBeVisible({ timeout: 3000 })
+    await expect(page.getByText(/couldn't look up this IFSC/)).toBeVisible({ timeout: 3000 })
   })
 
   test('Step 6: IFSC failing format guard leaves bank name empty', async ({ page }) => {
@@ -502,7 +521,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
 
     await page.getByPlaceholder('HDFC0001234').fill('INVALID')
     await page.getByPlaceholder('HDFC0001234').blur()
-    await expect(page.getByPlaceholder('Auto-filled from IFSC')).toHaveValue('')
+    await expect(page.getByPlaceholder('e.g. HDFC Bank')).toHaveValue('')
   })
 
   test('Step 6: account number field is masked (type=password)', async ({ page }) => {

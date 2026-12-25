@@ -154,7 +154,7 @@ test.describe('Owner — Reviews page', () => {
   })
 
   test('shows rating summary card with real data', async ({ page }) => {
-    await expect(page.getByText('4.2', { exact: true })).toBeVisible()
+    await expect(page.getByText('4.2', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('8 reviews')).toBeVisible()
     await expect(page.getByText('Cleanliness')).toBeVisible()
   })
@@ -162,7 +162,7 @@ test.describe('Owner — Reviews page', () => {
   test('lists published and flagged reviews', async ({ page }) => {
     const rows = page.getByTestId('review-row')
     await expect(rows).toHaveCount(3)
-    await expect(rows.nth(0).getByText('Priya Menon')).toBeVisible()
+    await expect(rows.nth(0).getByText('Priya Menon', { exact: true })).toBeVisible()
     await expect(rows.nth(0).getByText('Published')).toBeVisible()
     await expect(rows.nth(2).getByText('Flagged')).toBeVisible()
   })

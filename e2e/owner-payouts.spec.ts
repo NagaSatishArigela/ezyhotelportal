@@ -101,8 +101,8 @@ test.describe('Owner — Payouts page', () => {
 
   test('shows released and pending badges', async ({ page }) => {
     const rows = page.getByTestId('payout-row')
-    await expect(rows.nth(0).getByText('Released')).toBeVisible()
-    await expect(rows.nth(1).getByText('Pending')).toBeVisible()
+    await expect(rows.nth(0).getByText('Paid', { exact: true })).toBeVisible()
+    await expect(rows.nth(1).getByText('Processing', { exact: true })).toBeVisible()
   })
 
   test('detail dialog shows booking breakdown', async ({ page }) => {
@@ -110,7 +110,7 @@ test.describe('Owner — Payouts page', () => {
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Settlement PAY-20260615')).toBeVisible()
+    await expect(dialog.getByText('Payout PAY-20260615')).toBeVisible()
 
     const table = dialog.getByTestId('booking-breakdown-table')
     await expect(table).toBeVisible()

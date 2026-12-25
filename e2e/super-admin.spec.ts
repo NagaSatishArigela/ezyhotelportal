@@ -168,8 +168,9 @@ test.describe('Super Admin — Dashboard', () => {
   })
 
   test('non-super-admin cannot access super admin routes', async ({ page }) => {
+    // A full page load drops the in-memory session, so this is a signed-out visitor.
     await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
-    await goInApp(page, '/super-admin/dashboard')
+    await page.goto('/super-admin/dashboard')
     await expect(page).toHaveURL('/login')
   })
 })

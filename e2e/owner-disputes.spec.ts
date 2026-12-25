@@ -85,10 +85,10 @@ test.describe('Owner — Disputes page', () => {
     const row1 = page.getByTestId('owner-dispute-row-d-1')
     await expect(row1).toContainText('DSP-00001')
     await expect(row1).toContainText('PPH-B-00001')
-    await expect(row1).toContainText('Awaiting your response')
+    await expect(row1).toContainText('Waiting for your response')
 
     const row2 = page.getByTestId('owner-dispute-row-d-2')
-    await expect(row2).toContainText('Resolved – hotel favour')
+    await expect(row2).toContainText('Resolved in your favour')
   })
 
   test('respond to a dispute awaiting hotel response', async ({ page }) => {

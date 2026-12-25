@@ -3,6 +3,7 @@ import { useAuthStore } from '@/store/auth.store'
 import { decodeToken } from '@/lib/token'
 
 const WARNING_THRESHOLD_SEC = 60
+const MAX_TIMER_MS = 2_147_483_647
 
 /**
  * Drives the session-expiry countdown modal. When the countdown reaches 0 the
@@ -59,10 +60,13 @@ export function useSessionExpiry(onExpire?: () => void) {
       // Already inside the warning window — show immediately
       startCountdown(Math.floor(expiresInSec))
     } else {
-      ids.warning = setTimeout(
-        () => startCountdown(WARNING_THRESHOLD_SEC),
-        (expiresInSec - WARNING_THRESHOLD_SEC) * 1000,
-      )
+      const delayMs = (expiresInSec - WARNING_THRESHOLD_SEC) * 1000
+      // Browsers run a timer longer than 2^31-1 ms (about 24.8 days) at once,
+      // which would show the warning straight after sign-in. Tokens that far
+      // from expiry need no warning in this page's lifetime.
+      if (delayMs <= MAX_TIMER_MS) {
+        ids.warning = setTimeout(() => startCountdown(WARNING_THRESHOLD_SEC), delayMs)
+      }
     }
 
     return () => {
