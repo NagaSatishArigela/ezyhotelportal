@@ -1,65 +1,76 @@
 import { api } from '../api'
 
-/** One length-of-stay bucket (plan §4: 3–6h, 6–12h, 12–24h, multi-day). */
+/** Length-of-stay buckets, in the order the server sends and the page shows them. */
+export const LENGTH_BUCKETS = ['<3h', '3–6h', '6–12h', '12–24h', 'multi-day'] as const
+export type LengthBucket = (typeof LENGTH_BUCKETS)[number]
+
+const BUCKET_LABEL: Record<LengthBucket, string> = {
+  '<3h': 'Under 3 h',
+  '3–6h': '3–6 h',
+  '6–12h': '6–12 h',
+  '12–24h': '12–24 h',
+  'multi-day': 'Multi-day',
+}
+
+export interface LengthMixRow {
+  bucket: string
+  count: number
+}
+
 export interface LengthMixBucket {
   key: string
   label: string
   count: number
 }
 
+export interface OwnerAnalyticsTotals {
+  bookings: number
+  revenuePaise: number
+  avgBookingValuePaise: number
+  /** Average booked hours per stay (before extensions). */
+  avgHoursPerStay?: number | null
+  /** Hours guests stayed, summed over every room. */
+  roomHoursSold?: number | null
+  /** Hours rooms were on sale in the range. */
+  roomHoursSellable?: number | null
+}
+
 export interface OwnerAnalytics {
   days: number
-  totals: { bookings: number; revenuePaise: number; avgBookingValuePaise: number }
+  totals: OwnerAnalyticsTotals
   byType: Record<string, number>
   byStatus: Record<string, number>
   /** One row per IST day (YYYY-MM-DD). */
   revenueByDay: { date: string; revenuePaise: number }[]
-  // ── M11 (optional until the server branch lands) ──
-  lengthMix?: unknown
-  avgHoursPerStay?: number | null
-  roomHoursSold?: number | null
-  roomHoursSellable?: number | null
+  lengthMix: LengthMixRow[]
 }
 
-const BUCKET_LABELS: Record<string, string> = {
-  under_3h: 'Under 3 h',
-  h1_3: '1–3 h',
-  h3_6: '3–6 h',
-  h6_12: '6–12 h',
-  h12_24: '12–24 h',
-  multi_day: 'Multi-day',
-  multiday: 'Multi-day',
-  '3-6': '3–6 h',
-  '6-12': '6–12 h',
-  '12-24': '12–24 h',
-  '24+': 'Multi-day',
-}
-
-function bucketLabel(key: string): string {
-  return BUCKET_LABELS[key] ?? key.replace(/_/g, ' ')
+/** Accept "3-6h" as well as "3–6h" (hyphen vs en dash) and any case. */
+function canonicalBucket(raw: string): LengthBucket | null {
+  const k = raw.trim().toLowerCase().replace(/-(?=\d)/g, '–').replace(/\s+/g, '')
+  return (LENGTH_BUCKETS as readonly string[]).includes(k) ? (k as LengthBucket) : k === 'multiday' ? 'multi-day' : null
 }
 
 /**
- * The server's `lengthMix` shape isn't pinned in the contract, so accept an
- * array of `{ key|bucket, label?, count }` or a `{ key: count }` record.
+ * The server's `lengthMix` (`[{ bucket, count }]`) as every bucket in a fixed
+ * order, zero where the server sent none. Unknown buckets are kept at the end.
  */
 export function normaliseLengthMix(raw: unknown): LengthMixBucket[] {
+  const counts = new Map<string, number>()
+  const extra: LengthMixBucket[] = []
   if (Array.isArray(raw)) {
-    return raw.flatMap((row): LengthMixBucket[] => {
-      if (!row || typeof row !== 'object') return []
+    for (const row of raw) {
+      if (!row || typeof row !== 'object') continue
       const r = row as Record<string, unknown>
-      const key = String(r.key ?? r.bucket ?? r.label ?? '')
-      const count = Number(r.count ?? r.bookings ?? 0)
-      if (!key || Number.isNaN(count)) return []
-      return [{ key, label: typeof r.label === 'string' ? r.label : bucketLabel(key), count }]
-    })
+      const name = typeof r.bucket === 'string' ? r.bucket : ''
+      const count = Number(r.count ?? 0)
+      if (!name || !Number.isFinite(count)) continue
+      const key = canonicalBucket(name)
+      if (key) counts.set(key, (counts.get(key) ?? 0) + count)
+      else extra.push({ key: name, label: name, count })
+    }
   }
-  if (raw && typeof raw === 'object') {
-    return Object.entries(raw as Record<string, unknown>)
-      .filter(([, v]) => typeof v === 'number')
-      .map(([key, v]) => ({ key, label: bucketLabel(key), count: v as number }))
-  }
-  return []
+  return [...LENGTH_BUCKETS.map((key) => ({ key, label: BUCKET_LABEL[key], count: counts.get(key) ?? 0 })), ...extra]
 }
 
 export const ownerAnalyticsApi = {

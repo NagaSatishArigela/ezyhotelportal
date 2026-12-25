@@ -42,9 +42,9 @@ function Kpi({ label, value, sub, testId }: { label: string; value: string; sub?
   )
 }
 
-function BarRow({ label, pct, right }: { label: string; pct: number; right: string }) {
+function BarRow({ label, pct, right, title }: { label: string; pct: number; right: string; title?: string }) {
   return (
-    <div className="flex items-center gap-2.5 text-sm">
+    <div className="flex items-center gap-2.5 text-sm" title={title}>
       <span className="w-24 shrink-0 text-navy-800">{label}</span>
       <div className="h-2.5 flex-1 rounded-full bg-navy-100" aria-hidden>
         <div className="h-2.5 rounded-full bg-[#C74800]" style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
@@ -59,8 +59,9 @@ function AnalyticsBody({ data, week, range }: { data: OwnerAnalytics; week: Retu
   const mixTotal = mix.reduce((s, b) => s + b.count, 0)
   const days = filledDays(data.revenueByDay, range)
   const max = Math.max(...days.map((d) => d.revenuePaise), 1)
-  const sold = data.roomHoursSold
-  const sellable = data.roomHoursSellable
+  const sold = data.totals.roomHoursSold ?? null
+  const sellable = data.totals.roomHoursSellable ?? null
+  const avgHours = data.totals.avgHoursPerStay ?? null
   const occupancy = sold != null && sellable ? Math.round((sold / sellable) * 100) : null
   const typeTotal = Object.values(data.byType).reduce((s, n) => s + n, 0)
   const tick = range === 7 ? 1 : 5
@@ -90,7 +91,7 @@ function AnalyticsBody({ data, week, range }: { data: OwnerAnalytics; week: Retu
           <Kpi label={`Bookings · ${range} days`} value={String(data.totals.bookings)} sub={`Average ${paiseText(data.totals.avgBookingValuePaise)} per booking`} />
           <Kpi
             label="Average stay"
-            value={data.avgHoursPerStay != null ? `${Number(data.avgHoursPerStay).toFixed(1)} h` : '—'}
+            value={avgHours != null ? `${Number(avgHours).toFixed(1)} h` : '—'}
             sub="Hours per stay, before extensions"
             testId="kpi-avg-hours"
           />
@@ -130,10 +131,10 @@ function AnalyticsBody({ data, week, range }: { data: OwnerAnalytics; week: Retu
       <div className="flex flex-wrap gap-3">
         <Panel className="flex min-w-[300px] flex-1 flex-col gap-2.5" aria-labelledby="length-mix">
           <PanelTitle id="length-mix">Length of stay</PanelTitle>
-          {mix.length === 0 || mixTotal === 0 ? (
+          {mixTotal === 0 ? (
             <p className="text-sm text-navy-500">No stays in this range yet.</p>
           ) : mix.map((b) => (
-            <BarRow key={b.key} label={b.label} pct={(b.count / mixTotal) * 100} right={`${Math.round((b.count / mixTotal) * 100)}%`} />
+            <BarRow key={b.key} label={b.label} pct={(b.count / mixTotal) * 100} right={`${Math.round((b.count / mixTotal) * 100)}%`} title={`${b.count} stay${b.count === 1 ? '' : 's'}`} />
           ))}
         </Panel>
         <Panel className="flex min-w-[300px] flex-1 flex-col gap-2.5" aria-labelledby="stay-type">

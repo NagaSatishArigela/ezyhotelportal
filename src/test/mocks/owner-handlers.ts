@@ -138,19 +138,17 @@ export const ownerHandlers = [
     const days = Number(new URL(request.url).searchParams.get('days') ?? 30)
     return HttpResponse.json({
       days,
-      totals: { bookings: 42, revenuePaise: 4186000, avgBookingValuePaise: 99667 },
+      totals: { bookings: 42, revenuePaise: 4186000, avgBookingValuePaise: 99667, avgHoursPerStay: 7.4, roomHoursSold: 1180, roomHoursSellable: 2016 },
       byType: { hourly: 36, fullday: 6 },
       byStatus: { completed: 30, confirmed: 12 },
       revenueByDay: [],
       lengthMix: [
-        { key: 'h3_6', label: '3–6 h', count: 20 },
-        { key: 'h6_12', label: '6–12 h', count: 12 },
-        { key: 'h12_24', label: '12–24 h', count: 4 },
-        { key: 'multi_day', label: 'Multi-day', count: 6 },
+        { bucket: '<3h', count: 0 },
+        { bucket: '3–6h', count: 20 },
+        { bucket: '6–12h', count: 12 },
+        { bucket: '12–24h', count: 4 },
+        { bucket: 'multi-day', count: 6 },
       ],
-      avgHoursPerStay: 7.4,
-      roomHoursSold: 1180,
-      roomHoursSellable: 2016,
     })
   }),
 ]
