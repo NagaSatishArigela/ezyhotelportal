@@ -5,6 +5,8 @@ export type MinBookingHours = 1 | 2 | 3
 
 /** GET/PATCH /properties/:id/settings {O}. Times are HH:MM, IST. */
 export interface OwnerSettings {
+  receptionMobile: string | null
+  receptionLandline: string | null
   defaultCheckinTime: string | null
   defaultCheckoutTime: string | null
   /** Hotel minimum stay: 1, 2 or 3 hours (empty = 3). */
@@ -27,6 +29,8 @@ export interface OwnerSettings {
 }
 
 export interface UpdateOwnerSettings {
+  receptionMobile?: string
+  receptionLandline?: string | null
   defaultCheckinTime?: string
   defaultCheckoutTime?: string
   /** 1, 2 or 3 */

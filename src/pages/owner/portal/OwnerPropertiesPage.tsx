@@ -47,6 +47,7 @@ function viewFor(p: PartnerProperty): CardView {
 
 const ROLE_LINE: Record<PartnerProperty['role'], string> = {
   OWNER: 'You own this property',
+  HOTEL_ADMIN: 'You are a hotel admin here',
   MANAGER: 'You are a manager here',
   STAFF: 'You are on the desk staff here',
 }

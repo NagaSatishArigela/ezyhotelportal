@@ -1,3 +1,4 @@
+import type { DormitoryDetails } from '@/lib/accommodation'
 import { api } from '../api'
 import { apiErrorBody, apiErrorStatus } from '@/lib/api-error'
 
@@ -5,6 +6,7 @@ import { apiErrorBody, apiErrorStatus } from '@/lib/api-error'
 export type OwnerRoomType = 'ac' | 'nonac' | 'dorm' | 'suite'
 
 export interface OwnerRoom {
+  dormitory?: DormitoryDetails | null
   id: string
   type: OwnerRoomType
   count: number

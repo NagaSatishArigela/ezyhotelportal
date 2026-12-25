@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as JoinRouteImport } from './routes/join'
+import { Route as ListPropertyRouteImport } from './routes/list-property'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OwnerRouteRouteImport } from './routes/owner/route'
 import { Route as SsoRouteImport } from './routes/sso'
@@ -29,11 +30,20 @@ import { Route as AdminVerificationRouteImport } from './routes/admin/verificati
 import { Route as OwnerPortalRouteImport } from './routes/owner/_portal'
 import { Route as OwnerOnboardingRouteRouteImport } from './routes/owner/onboarding/route'
 import { Route as SuperAdminAdminsRouteImport } from './routes/super-admin/admins'
+import { Route as SuperAdminBookingsRouteImport } from './routes/super-admin/bookings'
 import { Route as SuperAdminDashboardRouteImport } from './routes/super-admin/dashboard'
+import { Route as SuperAdminDisputesRouteImport } from './routes/super-admin/disputes'
+import { Route as SuperAdminPayoutsRouteImport } from './routes/super-admin/payouts'
+import { Route as SuperAdminPropertiesRouteImport } from './routes/super-admin/properties'
+import { Route as SuperAdminReviewsRouteImport } from './routes/super-admin/reviews'
 import { Route as SuperAdminSettingsRouteImport } from './routes/super-admin/settings'
+import { Route as SuperAdminTicketsRouteImport } from './routes/super-admin/tickets'
+import { Route as SuperAdminUsersRouteImport } from './routes/super-admin/users'
+import { Route as SuperAdminVerificationRouteImport } from './routes/super-admin/verification'
 import { Route as SupportDashboardRouteImport } from './routes/support/dashboard'
 import { Route as SupportTicketsRouteImport } from './routes/support/tickets'
 import { Route as SupportUsersRouteImport } from './routes/support/users'
+import { Route as OwnerPortalAccessRouteImport } from './routes/owner/_portal/access'
 import { Route as OwnerPortalAnalyticsRouteImport } from './routes/owner/_portal/analytics'
 import { Route as OwnerPortalAvailabilityRouteImport } from './routes/owner/_portal/availability'
 import { Route as OwnerPortalDashboardRouteImport } from './routes/owner/_portal/dashboard'
@@ -78,6 +88,11 @@ const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
 const JoinRoute = JoinRouteImport.update({
   id: '/join',
   path: '/join',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ListPropertyRoute = ListPropertyRouteImport.update({
+  id: '/list-property',
+  path: '/list-property',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -159,14 +174,54 @@ const SuperAdminAdminsRoute = SuperAdminAdminsRouteImport.update({
   path: '/admins',
   getParentRoute: () => SuperAdminRouteRoute,
 } as any)
+const SuperAdminBookingsRoute = SuperAdminBookingsRouteImport.update({
+  id: '/bookings',
+  path: '/bookings',
+  getParentRoute: () => SuperAdminRouteRoute,
+} as any)
 const SuperAdminDashboardRoute = SuperAdminDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => SuperAdminRouteRoute,
 } as any)
+const SuperAdminDisputesRoute = SuperAdminDisputesRouteImport.update({
+  id: '/disputes',
+  path: '/disputes',
+  getParentRoute: () => SuperAdminRouteRoute,
+} as any)
+const SuperAdminPayoutsRoute = SuperAdminPayoutsRouteImport.update({
+  id: '/payouts',
+  path: '/payouts',
+  getParentRoute: () => SuperAdminRouteRoute,
+} as any)
+const SuperAdminPropertiesRoute = SuperAdminPropertiesRouteImport.update({
+  id: '/properties',
+  path: '/properties',
+  getParentRoute: () => SuperAdminRouteRoute,
+} as any)
+const SuperAdminReviewsRoute = SuperAdminReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
+  getParentRoute: () => SuperAdminRouteRoute,
+} as any)
 const SuperAdminSettingsRoute = SuperAdminSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => SuperAdminRouteRoute,
+} as any)
+const SuperAdminTicketsRoute = SuperAdminTicketsRouteImport.update({
+  id: '/tickets',
+  path: '/tickets',
+  getParentRoute: () => SuperAdminRouteRoute,
+} as any)
+const SuperAdminUsersRoute = SuperAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => SuperAdminRouteRoute,
+} as any)
+const SuperAdminVerificationRoute = SuperAdminVerificationRouteImport.update({
+  id: '/verification',
+  path: '/verification',
   getParentRoute: () => SuperAdminRouteRoute,
 } as any)
 const SupportDashboardRoute = SupportDashboardRouteImport.update({
@@ -183,6 +238,11 @@ const SupportUsersRoute = SupportUsersRouteImport.update({
   id: '/users',
   path: '/users',
   getParentRoute: () => SupportRouteRoute,
+} as any)
+const OwnerPortalAccessRoute = OwnerPortalAccessRouteImport.update({
+  id: '/access',
+  path: '/access',
+  getParentRoute: () => OwnerPortalRoute,
 } as any)
 const OwnerPortalAnalyticsRoute = OwnerPortalAnalyticsRouteImport.update({
   id: '/analytics',
@@ -321,6 +381,7 @@ export interface FileRoutesByFullPath {
   '/support': typeof SupportRouteRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/join': typeof JoinRoute
+  '/list-property': typeof ListPropertyRoute
   '/login': typeof LoginRoute
   '/sso': typeof SsoRoute
   '/owner/onboarding': typeof OwnerOnboardingRouteRouteWithChildren
@@ -333,11 +394,20 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AdminUsersRoute
   '/admin/verification': typeof AdminVerificationRoute
   '/super-admin/admins': typeof SuperAdminAdminsRoute
+  '/super-admin/bookings': typeof SuperAdminBookingsRoute
   '/super-admin/dashboard': typeof SuperAdminDashboardRoute
+  '/super-admin/disputes': typeof SuperAdminDisputesRoute
+  '/super-admin/payouts': typeof SuperAdminPayoutsRoute
+  '/super-admin/properties': typeof SuperAdminPropertiesRoute
+  '/super-admin/reviews': typeof SuperAdminReviewsRoute
   '/super-admin/settings': typeof SuperAdminSettingsRoute
+  '/super-admin/tickets': typeof SuperAdminTicketsRoute
+  '/super-admin/users': typeof SuperAdminUsersRoute
+  '/super-admin/verification': typeof SuperAdminVerificationRoute
   '/support/dashboard': typeof SupportDashboardRoute
   '/support/tickets': typeof SupportTicketsRoute
   '/support/users': typeof SupportUsersRoute
+  '/owner/access': typeof OwnerPortalAccessRoute
   '/owner/analytics': typeof OwnerPortalAnalyticsRoute
   '/owner/availability': typeof OwnerPortalAvailabilityRoute
   '/owner/dashboard': typeof OwnerPortalDashboardRoute
@@ -372,6 +442,7 @@ export interface FileRoutesByTo {
   '/support': typeof SupportRouteRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/join': typeof JoinRoute
+  '/list-property': typeof ListPropertyRoute
   '/login': typeof LoginRoute
   '/sso': typeof SsoRoute
   '/owner/onboarding': typeof OwnerOnboardingRouteRouteWithChildren
@@ -384,11 +455,20 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AdminUsersRoute
   '/admin/verification': typeof AdminVerificationRoute
   '/super-admin/admins': typeof SuperAdminAdminsRoute
+  '/super-admin/bookings': typeof SuperAdminBookingsRoute
   '/super-admin/dashboard': typeof SuperAdminDashboardRoute
+  '/super-admin/disputes': typeof SuperAdminDisputesRoute
+  '/super-admin/payouts': typeof SuperAdminPayoutsRoute
+  '/super-admin/properties': typeof SuperAdminPropertiesRoute
+  '/super-admin/reviews': typeof SuperAdminReviewsRoute
   '/super-admin/settings': typeof SuperAdminSettingsRoute
+  '/super-admin/tickets': typeof SuperAdminTicketsRoute
+  '/super-admin/users': typeof SuperAdminUsersRoute
+  '/super-admin/verification': typeof SuperAdminVerificationRoute
   '/support/dashboard': typeof SupportDashboardRoute
   '/support/tickets': typeof SupportTicketsRoute
   '/support/users': typeof SupportUsersRoute
+  '/owner/access': typeof OwnerPortalAccessRoute
   '/owner/analytics': typeof OwnerPortalAnalyticsRoute
   '/owner/availability': typeof OwnerPortalAvailabilityRoute
   '/owner/dashboard': typeof OwnerPortalDashboardRoute
@@ -424,6 +504,7 @@ export interface FileRoutesById {
   '/support': typeof SupportRouteRouteWithChildren
   '/forgot-password': typeof ForgotPasswordRoute
   '/join': typeof JoinRoute
+  '/list-property': typeof ListPropertyRoute
   '/login': typeof LoginRoute
   '/sso': typeof SsoRoute
   '/owner/onboarding': typeof OwnerOnboardingRouteRouteWithChildren
@@ -437,11 +518,20 @@ export interface FileRoutesById {
   '/admin/verification': typeof AdminVerificationRoute
   '/owner/_portal': typeof OwnerPortalRouteWithChildren
   '/super-admin/admins': typeof SuperAdminAdminsRoute
+  '/super-admin/bookings': typeof SuperAdminBookingsRoute
   '/super-admin/dashboard': typeof SuperAdminDashboardRoute
+  '/super-admin/disputes': typeof SuperAdminDisputesRoute
+  '/super-admin/payouts': typeof SuperAdminPayoutsRoute
+  '/super-admin/properties': typeof SuperAdminPropertiesRoute
+  '/super-admin/reviews': typeof SuperAdminReviewsRoute
   '/super-admin/settings': typeof SuperAdminSettingsRoute
+  '/super-admin/tickets': typeof SuperAdminTicketsRoute
+  '/super-admin/users': typeof SuperAdminUsersRoute
+  '/super-admin/verification': typeof SuperAdminVerificationRoute
   '/support/dashboard': typeof SupportDashboardRoute
   '/support/tickets': typeof SupportTicketsRoute
   '/support/users': typeof SupportUsersRoute
+  '/owner/_portal/access': typeof OwnerPortalAccessRoute
   '/owner/_portal/analytics': typeof OwnerPortalAnalyticsRoute
   '/owner/_portal/availability': typeof OwnerPortalAvailabilityRoute
   '/owner/_portal/dashboard': typeof OwnerPortalDashboardRoute
@@ -478,6 +568,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/forgot-password'
     | '/join'
+    | '/list-property'
     | '/login'
     | '/sso'
     | '/owner/onboarding'
@@ -490,11 +581,20 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/verification'
     | '/super-admin/admins'
+    | '/super-admin/bookings'
     | '/super-admin/dashboard'
+    | '/super-admin/disputes'
+    | '/super-admin/payouts'
+    | '/super-admin/properties'
+    | '/super-admin/reviews'
     | '/super-admin/settings'
+    | '/super-admin/tickets'
+    | '/super-admin/users'
+    | '/super-admin/verification'
     | '/support/dashboard'
     | '/support/tickets'
     | '/support/users'
+    | '/owner/access'
     | '/owner/analytics'
     | '/owner/availability'
     | '/owner/dashboard'
@@ -529,6 +629,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/forgot-password'
     | '/join'
+    | '/list-property'
     | '/login'
     | '/sso'
     | '/owner/onboarding'
@@ -541,11 +642,20 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/verification'
     | '/super-admin/admins'
+    | '/super-admin/bookings'
     | '/super-admin/dashboard'
+    | '/super-admin/disputes'
+    | '/super-admin/payouts'
+    | '/super-admin/properties'
+    | '/super-admin/reviews'
     | '/super-admin/settings'
+    | '/super-admin/tickets'
+    | '/super-admin/users'
+    | '/super-admin/verification'
     | '/support/dashboard'
     | '/support/tickets'
     | '/support/users'
+    | '/owner/access'
     | '/owner/analytics'
     | '/owner/availability'
     | '/owner/dashboard'
@@ -580,6 +690,7 @@ export interface FileRouteTypes {
     | '/support'
     | '/forgot-password'
     | '/join'
+    | '/list-property'
     | '/login'
     | '/sso'
     | '/owner/onboarding'
@@ -593,11 +704,20 @@ export interface FileRouteTypes {
     | '/admin/verification'
     | '/owner/_portal'
     | '/super-admin/admins'
+    | '/super-admin/bookings'
     | '/super-admin/dashboard'
+    | '/super-admin/disputes'
+    | '/super-admin/payouts'
+    | '/super-admin/properties'
+    | '/super-admin/reviews'
     | '/super-admin/settings'
+    | '/super-admin/tickets'
+    | '/super-admin/users'
+    | '/super-admin/verification'
     | '/support/dashboard'
     | '/support/tickets'
     | '/support/users'
+    | '/owner/_portal/access'
     | '/owner/_portal/analytics'
     | '/owner/_portal/availability'
     | '/owner/_portal/dashboard'
@@ -633,6 +753,7 @@ export interface RootRouteChildren {
   SupportRouteRoute: typeof SupportRouteRouteWithChildren
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   JoinRoute: typeof JoinRoute
+  ListPropertyRoute: typeof ListPropertyRoute
   LoginRoute: typeof LoginRoute
   SsoRoute: typeof SsoRoute
 }
@@ -665,6 +786,13 @@ declare module '@tanstack/react-router' {
       path: '/join'
       fullPath: '/join'
       preLoaderRoute: typeof JoinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/list-property': {
+      id: '/list-property'
+      path: '/list-property'
+      fullPath: '/list-property'
+      preLoaderRoute: typeof ListPropertyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -779,6 +907,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuperAdminAdminsRouteImport
       parentRoute: typeof SuperAdminRouteRoute
     }
+    '/super-admin/bookings': {
+      id: '/super-admin/bookings'
+      path: '/bookings'
+      fullPath: '/super-admin/bookings'
+      preLoaderRoute: typeof SuperAdminBookingsRouteImport
+      parentRoute: typeof SuperAdminRouteRoute
+    }
     '/super-admin/dashboard': {
       id: '/super-admin/dashboard'
       path: '/dashboard'
@@ -786,11 +921,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuperAdminDashboardRouteImport
       parentRoute: typeof SuperAdminRouteRoute
     }
+    '/super-admin/disputes': {
+      id: '/super-admin/disputes'
+      path: '/disputes'
+      fullPath: '/super-admin/disputes'
+      preLoaderRoute: typeof SuperAdminDisputesRouteImport
+      parentRoute: typeof SuperAdminRouteRoute
+    }
+    '/super-admin/payouts': {
+      id: '/super-admin/payouts'
+      path: '/payouts'
+      fullPath: '/super-admin/payouts'
+      preLoaderRoute: typeof SuperAdminPayoutsRouteImport
+      parentRoute: typeof SuperAdminRouteRoute
+    }
+    '/super-admin/properties': {
+      id: '/super-admin/properties'
+      path: '/properties'
+      fullPath: '/super-admin/properties'
+      preLoaderRoute: typeof SuperAdminPropertiesRouteImport
+      parentRoute: typeof SuperAdminRouteRoute
+    }
+    '/super-admin/reviews': {
+      id: '/super-admin/reviews'
+      path: '/reviews'
+      fullPath: '/super-admin/reviews'
+      preLoaderRoute: typeof SuperAdminReviewsRouteImport
+      parentRoute: typeof SuperAdminRouteRoute
+    }
     '/super-admin/settings': {
       id: '/super-admin/settings'
       path: '/settings'
       fullPath: '/super-admin/settings'
       preLoaderRoute: typeof SuperAdminSettingsRouteImport
+      parentRoute: typeof SuperAdminRouteRoute
+    }
+    '/super-admin/tickets': {
+      id: '/super-admin/tickets'
+      path: '/tickets'
+      fullPath: '/super-admin/tickets'
+      preLoaderRoute: typeof SuperAdminTicketsRouteImport
+      parentRoute: typeof SuperAdminRouteRoute
+    }
+    '/super-admin/users': {
+      id: '/super-admin/users'
+      path: '/users'
+      fullPath: '/super-admin/users'
+      preLoaderRoute: typeof SuperAdminUsersRouteImport
+      parentRoute: typeof SuperAdminRouteRoute
+    }
+    '/super-admin/verification': {
+      id: '/super-admin/verification'
+      path: '/verification'
+      fullPath: '/super-admin/verification'
+      preLoaderRoute: typeof SuperAdminVerificationRouteImport
       parentRoute: typeof SuperAdminRouteRoute
     }
     '/support/dashboard': {
@@ -813,6 +997,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/support/users'
       preLoaderRoute: typeof SupportUsersRouteImport
       parentRoute: typeof SupportRouteRoute
+    }
+    '/owner/_portal/access': {
+      id: '/owner/_portal/access'
+      path: '/access'
+      fullPath: '/owner/access'
+      preLoaderRoute: typeof OwnerPortalAccessRouteImport
+      parentRoute: typeof OwnerPortalRoute
     }
     '/owner/_portal/analytics': {
       id: '/owner/_portal/analytics'
@@ -1042,6 +1233,7 @@ const OwnerOnboardingRouteRouteWithChildren =
   OwnerOnboardingRouteRoute._addFileChildren(OwnerOnboardingRouteRouteChildren)
 
 interface OwnerPortalRouteChildren {
+  OwnerPortalAccessRoute: typeof OwnerPortalAccessRoute
   OwnerPortalAnalyticsRoute: typeof OwnerPortalAnalyticsRoute
   OwnerPortalAvailabilityRoute: typeof OwnerPortalAvailabilityRoute
   OwnerPortalDashboardRoute: typeof OwnerPortalDashboardRoute
@@ -1063,6 +1255,7 @@ interface OwnerPortalRouteChildren {
 }
 
 const OwnerPortalRouteChildren: OwnerPortalRouteChildren = {
+  OwnerPortalAccessRoute: OwnerPortalAccessRoute,
   OwnerPortalAnalyticsRoute: OwnerPortalAnalyticsRoute,
   OwnerPortalAvailabilityRoute: OwnerPortalAvailabilityRoute,
   OwnerPortalDashboardRoute: OwnerPortalDashboardRoute,
@@ -1103,14 +1296,30 @@ const OwnerRouteRouteWithChildren = OwnerRouteRoute._addFileChildren(
 
 interface SuperAdminRouteRouteChildren {
   SuperAdminAdminsRoute: typeof SuperAdminAdminsRoute
+  SuperAdminBookingsRoute: typeof SuperAdminBookingsRoute
   SuperAdminDashboardRoute: typeof SuperAdminDashboardRoute
+  SuperAdminDisputesRoute: typeof SuperAdminDisputesRoute
+  SuperAdminPayoutsRoute: typeof SuperAdminPayoutsRoute
+  SuperAdminPropertiesRoute: typeof SuperAdminPropertiesRoute
+  SuperAdminReviewsRoute: typeof SuperAdminReviewsRoute
   SuperAdminSettingsRoute: typeof SuperAdminSettingsRoute
+  SuperAdminTicketsRoute: typeof SuperAdminTicketsRoute
+  SuperAdminUsersRoute: typeof SuperAdminUsersRoute
+  SuperAdminVerificationRoute: typeof SuperAdminVerificationRoute
 }
 
 const SuperAdminRouteRouteChildren: SuperAdminRouteRouteChildren = {
   SuperAdminAdminsRoute: SuperAdminAdminsRoute,
+  SuperAdminBookingsRoute: SuperAdminBookingsRoute,
   SuperAdminDashboardRoute: SuperAdminDashboardRoute,
+  SuperAdminDisputesRoute: SuperAdminDisputesRoute,
+  SuperAdminPayoutsRoute: SuperAdminPayoutsRoute,
+  SuperAdminPropertiesRoute: SuperAdminPropertiesRoute,
+  SuperAdminReviewsRoute: SuperAdminReviewsRoute,
   SuperAdminSettingsRoute: SuperAdminSettingsRoute,
+  SuperAdminTicketsRoute: SuperAdminTicketsRoute,
+  SuperAdminUsersRoute: SuperAdminUsersRoute,
+  SuperAdminVerificationRoute: SuperAdminVerificationRoute,
 }
 
 const SuperAdminRouteRouteWithChildren = SuperAdminRouteRoute._addFileChildren(
@@ -1141,6 +1350,7 @@ const rootRouteChildren: RootRouteChildren = {
   SupportRouteRoute: SupportRouteRouteWithChildren,
   ForgotPasswordRoute: ForgotPasswordRoute,
   JoinRoute: JoinRoute,
+  ListPropertyRoute: ListPropertyRoute,
   LoginRoute: LoginRoute,
   SsoRoute: SsoRoute,
 }

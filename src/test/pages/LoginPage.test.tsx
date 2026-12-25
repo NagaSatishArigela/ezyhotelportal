@@ -19,10 +19,14 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   }
 })
 
-vi.mock('@/store/auth.store', () => ({
-  useAuthStore: (selector: (s: { setAuth: ReturnType<typeof vi.fn> }) => unknown) =>
-    selector({ setAuth: vi.fn() }),
-}))
+vi.mock('@/store/auth.store', () => {
+  const state = { setAuth: vi.fn(), user: null }
+  const useAuthStore = Object.assign(
+    (selector: (s: typeof state) => unknown) => selector(state),
+    { getState: () => state },
+  )
+  return { useAuthStore }
+})
 
 vi.mock('@/lib/portal-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/portal-api')>()
@@ -57,13 +61,10 @@ describe('LoginPage', () => {
     expect(screen.getByText('Forgot password?')).toBeInTheDocument()
   })
 
-  it('renders all 5 demo account buttons', () => {
+  it('does not show demo accounts or a shared password', () => {
     renderLogin()
-    expect(screen.getByTestId('demo-owner')).toBeInTheDocument()
-    expect(screen.getByTestId('demo-approved')).toBeInTheDocument()
-    expect(screen.getByTestId('demo-admin')).toBeInTheDocument()
-    expect(screen.getByTestId('demo-support')).toBeInTheDocument()
-    expect(screen.getByTestId('demo-superadmin')).toBeInTheDocument()
+    expect(screen.queryByText(/Demo accounts/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Password for all/)).not.toBeInTheDocument()
   })
 
   it('shows validation error for invalid email', async () => {
@@ -87,11 +88,16 @@ describe('LoginPage', () => {
     })
   })
 
-  it('clicking a demo button fills the email field', async () => {
+  it('continues to the listing flow after login from the website entry', async () => {
     const user = userEvent.setup()
-    renderLogin()
-    await user.click(screen.getByTestId('demo-owner'))
-    expect((screen.getByTestId('email-input') as HTMLInputElement).value).toBe('owner@demo.com')
+    loginMock.mockResolvedValueOnce(loginResult({
+      id: 'u1', name: 'Applicant', email: 'owner@demo.com', phone: '', role: 'owner', avatarInitials: 'A',
+    }))
+    render(<LoginPage listingProperty />)
+    await user.type(screen.getByTestId('email-input'), 'owner@demo.com')
+    await user.type(screen.getByTestId('password-input'), 'demo1234')
+    await user.click(screen.getByTestId('login-button'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/list-property' }))
   })
 
   it('calls portalLogin with correct credentials', async () => {

@@ -66,7 +66,7 @@ export type GstHourlyBasis = 'room_day_price' | 'charged_amount'
 export interface CreateAdminPayload {
   name: string
   phone: string
-  email?: string
+  email: string
 }
 
 export interface UpdateSettingsPayload {

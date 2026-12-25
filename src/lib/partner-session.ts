@@ -9,7 +9,7 @@ import type { OnboardingStatus, PartnerProperty, Role, User } from '@/types'
 /** Owner if the user owns any property (or has none yet: a new owner); manager if they only run desks. */
 export function resolvePartnerRole(list: PartnerProperty[]): Extract<Role, 'owner' | 'manager'> {
   if (list.length === 0) return 'owner'
-  return list.some((p) => p.role === 'OWNER') ? 'owner' : 'manager'
+  return list.some((p) => p.role === 'OWNER' || p.isApplicant) ? 'owner' : 'manager'
 }
 
 /** Portal role: staff roles from the account, otherwise owner or manager from the property roles. */
@@ -80,6 +80,33 @@ export async function ensurePartnerProperties(): Promise<void> {
   } catch {
     // Older server without /me/properties: fall back to user.propertyId.
   }
+}
+
+/** develop's page → hotel permission map (server PROPERTY_PERMISSIONS). */
+export const HOTEL_ROUTE_PERMISSIONS: Record<string, string> = {
+  bookings: 'view_bookings',
+  availability: 'view_availability',
+  rooms: 'manage_rooms',
+  analytics: 'view_analytics',
+  reviews: 'manage_reviews',
+  disputes: 'manage_disputes',
+  settings: 'manage_settings',
+  team: 'manage_staff',
+}
+
+/**
+ * True when the active property's permissions allow `route`. Pages without a
+ * mapped permission, and properties without a permissions list (older
+ * server, mocks), are left to the role rules.
+ */
+export function activePropertyAllows(route: string): boolean {
+  const { properties, activePropertyId } = usePropertyStore.getState()
+  const active = properties.find((p) => p.id === activePropertyId)
+  const permissions = active?.permissions
+  if (!permissions || permissions.length === 0) return true
+  const page = route.split('/').filter(Boolean)[1] ?? ''
+  const needed = HOTEL_ROUTE_PERMISSIONS[page]
+  return !needed || permissions.includes(needed)
 }
 
 /** Paths only a property OWNER may open. Managers are sent to Today. */

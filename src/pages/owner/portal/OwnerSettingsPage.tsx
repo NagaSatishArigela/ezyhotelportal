@@ -11,6 +11,7 @@ import { ownerSettingsApi, type OwnerSettings } from '@/lib/api/ownerSettings'
 import { apiErrorMessage } from '@/lib/api-error'
 import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { CLEANING_BUFFER_OPTIONS, MIN_STAY_OPTIONS, bufferTradeoffNote } from '@/lib/pricing-rules'
+import { receptionContactSchema, type ReceptionContact } from '@/lib/reception-contact'
 import { MIN_AGES, settingsSchema, settingsToForm, settingsToPayload, type SettingsForm } from '@/lib/owner-settings-form'
 import { ErrorBlock, LoadingBlock, NoPropertyNotice, OwnerOnlyNotice, PageHeader, Panel, PanelTitle } from './owner-ui'
 
@@ -170,6 +171,60 @@ function SettingsFormView({ propertyId, settings }: { propertyId: string; settin
   )
 }
 
+/**
+ * Reception contact (from develop): the number EzyHotels uses for property
+ * notifications and status updates. Saved on its own so a half-edited
+ * settings form is never sent with it.
+ */
+function ReceptionContactPanel({ propertyId, settings }: { propertyId: string; settings: OwnerSettings }) {
+  const qc = useQueryClient()
+  const uid = useId()
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<ReceptionContact>({
+    resolver: zodResolver(receptionContactSchema),
+    defaultValues: { receptionMobile: settings.receptionMobile ?? '', receptionLandline: settings.receptionLandline ?? '' },
+  })
+  useEffect(() => {
+    reset({ receptionMobile: settings.receptionMobile ?? '', receptionLandline: settings.receptionLandline ?? '' }, { keepDirtyValues: true })
+  }, [settings.receptionMobile, settings.receptionLandline, reset])
+  const save = useMutation({
+    mutationFn: (contacts: ReceptionContact) => ownerSettingsApi.update(propertyId, {
+      receptionMobile: contacts.receptionMobile,
+      receptionLandline: contacts.receptionLandline || null,
+    }),
+    onSuccess: (updated) => {
+      qc.setQueryData(['owner-settings', propertyId], (old: OwnerSettings | undefined) => (old ? { ...old, receptionMobile: updated.receptionMobile, receptionLandline: updated.receptionLandline } : updated))
+      reset({ receptionMobile: updated.receptionMobile ?? '', receptionLandline: updated.receptionLandline ?? '' })
+      toast.success('Reception contact saved')
+    },
+    onError: (err) => toast.error(apiErrorMessage(err, 'Could not save the reception contact.')),
+  })
+  return (
+    <Panel className="max-w-[820px] space-y-4" aria-labelledby={`${uid}-title`}>
+      <div>
+        <PanelTitle id={`${uid}-title`}>Reception contact</PanelTitle>
+        <p className="mt-1 text-sm text-navy-600">EzyHotels sends property notifications and status updates to this number.</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${uid}-mobile`} className="block text-sm font-semibold text-navy-700">Office Reception mobile number</label>
+          <Input id={`${uid}-mobile`} type="tel" className="mt-1.5" placeholder="10-digit mobile number" aria-required="true"
+            aria-invalid={!!errors.receptionMobile} {...register('receptionMobile')} />
+          {errors.receptionMobile && <p className="mt-1 text-xs text-error-600">{errors.receptionMobile.message}</p>}
+        </div>
+        <div>
+          <label htmlFor={`${uid}-landline`} className="block text-sm font-semibold text-navy-700">Reception landline number</label>
+          <Input id={`${uid}-landline`} type="tel" className="mt-1.5" aria-invalid={!!errors.receptionLandline} {...register('receptionLandline')} />
+          <p className="mt-1 text-xs text-navy-500">Optional. Include the STD code.</p>
+          {errors.receptionLandline && <p className="mt-1 text-xs text-error-600">{errors.receptionLandline.message}</p>}
+        </div>
+      </div>
+      <Button type="button" size="sm" onClick={handleSubmit((c) => save.mutate(c))} disabled={save.isPending}>
+        {save.isPending ? 'Saving…' : 'Save reception contact'}
+      </Button>
+    </Panel>
+  )
+}
+
 export function OwnerSettingsPage() {
   const { propertyId, isOwner } = useActiveProperty()
   const { data, isLoading, isError } = useQuery({
@@ -186,7 +241,10 @@ export function OwnerSettingsPage() {
       <PageHeader title="Settings" subtitle="How stays, check-in and the desk work at this property." />
       {isLoading ? <LoadingBlock label="Loading settings" />
         : isError || !data ? <ErrorBlock>Could not load settings. Refresh the page to try again.</ErrorBlock>
-          : <SettingsFormView propertyId={propertyId} settings={data} />}
+          : <>
+            <ReceptionContactPanel propertyId={propertyId} settings={data} />
+            <SettingsFormView propertyId={propertyId} settings={data} />
+          </>}
     </div>
   )
 }

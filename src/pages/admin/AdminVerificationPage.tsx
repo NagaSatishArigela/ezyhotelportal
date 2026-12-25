@@ -1,3 +1,6 @@
+import { DormitorySummary, OtherAccommodationSummary } from '@/components/shared/AccommodationSummary'
+import { PROPERTY_TYPES } from '@/lib/accommodation'
+import { PropertyDetailsSummary } from '@/components/owner/PropertyDetailsSummary'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -163,7 +166,9 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
         {property && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div><span className="text-navy-500">Type</span><p className="font-semibold text-navy-900">{property.propertyType ?? '—'}</p></div>
+              <div><span className="text-navy-500">Type</span><p className="font-semibold text-navy-900">{PROPERTY_TYPES.find((type) => type.value === property.propertyType)?.label ?? property.propertyType ?? '—'}</p></div>
+              <div><span className="text-navy-500">Office Reception mobile number</span><p className="font-semibold text-navy-900">{property.receptionMobile ?? 'Not provided'}</p></div>
+              <div><span className="text-navy-500">Reception landline number (optional)</span><p className="font-semibold text-navy-900">{property.receptionLandline ?? 'Not provided'}</p></div>
               <div><span className="text-navy-500">Booking policy</span><p className="font-semibold text-navy-900">{property.bookingPolicy ?? '—'}</p></div>
               <div><span className="text-navy-500">Category</span><p className="font-semibold text-navy-900">{property.category ?? '—'}</p></div>
               <div><span className="text-navy-500">Revision count</span><p className="font-semibold text-navy-900">{property.revisionCount} / 3</p></div>
@@ -175,6 +180,10 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
               </div>
             </div>
 
+            {property.propertyType === 'other' && property.otherAccommodation && <OtherAccommodationSummary value={property.otherAccommodation} />}
+            {detail.roomTypes.filter((room) => room.type === 'dorm' && room.dormitory).map((room) => <DormitorySummary key={room.id} value={room.dormitory!} />)}
+
+            <PropertyDetailsSummary propertyType={property.propertyType ?? ''} value={property.propertyDetails} />
             {detail.roomTypes.length > 0 && (
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-navy-500 mb-2">Room types</p>
@@ -224,7 +233,6 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
                           src={doc.url}
                           name={doc.type.replace(/_/g, ' ')}
                           isPdf={/\.pdf(?:[?#]|$)/i.test(doc.url)}
-                          label="Open"
                         />
                       )}
                     </li>

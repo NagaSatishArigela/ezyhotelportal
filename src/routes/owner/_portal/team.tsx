@@ -3,6 +3,6 @@ import { requireApproved } from '@/lib/guardHelpers'
 import { OwnerTeamPage } from '@/pages/owner/portal/OwnerTeamPage'
 
 export const Route = createFileRoute('/owner/_portal/team')({
-  beforeLoad: requireApproved,
+  beforeLoad: () => requireApproved('/owner/team'),
   component: OwnerTeamPage,
 })
