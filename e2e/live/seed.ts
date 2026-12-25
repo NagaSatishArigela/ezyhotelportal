@@ -107,7 +107,10 @@ const DOCUMENT_TYPES = ['pan_card', 'id_proof', 'rental_agreement', 'cancelled_c
 async function propertyFor(owner: string, name: string, approve: boolean, adminToken: string): Promise<string> {
   const mine = await call<{ id: string; name: string; status: string }[]>('GET', '/me/properties', undefined, owner)
   const found = mine.find((p) => p.name === name)
-  if (found && (!approve || found.status === 'approved')) return found.id
+  if (found && (!approve || found.status === 'approved')) {
+    if (approve) await call('PATCH', `/properties/${found.id}/settings`, { nightDesk: true }, owner)
+    return found.id
+  }
   const id = found?.id ?? (await call<{ propertyId: string }>('POST', '/properties/draft', {}, owner)).propertyId
   await call('PATCH', `/properties/${id}/step/1`, step1(name), owner)
   if (!approve) return id
@@ -119,6 +122,9 @@ async function propertyFor(owner: string, name: string, approve: boolean, adminT
   await call('PATCH', `/properties/${id}/step/5`, { ...STEP5_BASE, documents }, owner)
   await call('POST', `/properties/${id}/submit`, {}, owner)
   await call('POST', `/admin/properties/${id}/approve`, {}, adminToken)
+  // Night desk: app check-ins at any hour, so the seeded bookings (30 min to
+  // 2 h from now) are valid whenever the suite runs, late evening included.
+  await call('PATCH', `/properties/${id}/settings`, { nightDesk: true }, owner)
   return id
 }
 
