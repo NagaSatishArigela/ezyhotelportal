@@ -1,0 +1,165 @@
+# Browser tests (Playwright) for the partner portal.
+#
+# - "chromium": the specs in e2e/*.spec.ts, which mock the API in the browser.
+# - "live" (1366px) and "live-phone" (390px): the specs in e2e/live/, which run
+#   every role against a real server + Postgres + Redis started in this job.
+#
+# The server is checked out from ezyhotelserver at SERVER_REF. Until the server
+# PR (feat/hourly-desk-portal-v2) is merged, the portal needs that branch;
+# switch SERVER_REF to master after it merges.
+#
+# Every secret and seed password below is generated per run and only lives in
+# this job. Nothing is deployed and no real payment gateway is used (sandbox).
+name: Browser tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      server_ref:
+        description: ezyhotelserver branch or commit to test against
+        required: false
+        default: feat/hourly-desk-portal-v2
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SERVER_REF: ${{ github.event.inputs.server_ref || 'feat/hourly-desk-portal-v2' }}
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: quicknest
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d quicknest"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+
+    steps:
+      - name: Check out the portal
+        uses: actions/checkout@v4
+        with:
+          path: portal
+
+      - name: Check out the server
+        uses: actions/checkout@v4
+        with:
+          repository: NagaSatishArigela/ezyhotelserver
+          ref: ${{ env.SERVER_REF }}
+          path: server
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate per-run secrets and seed passwords
+        run: |
+          gen() { openssl rand -hex "$1"; }
+          for name in SEED_ADMIN_PASSWORD SEED_OWNER_PASSWORD SEED_SUPPORT_PASSWORD; do
+            value="Qa$(gen 8)1"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+          # The live specs sign in as this test-only guest with a fixed password.
+          echo "SEED_GUEST_PASSWORD=Guest@12345" >> "$GITHUB_ENV"
+          cat > server/.env <<ENV
+          NODE_ENV=test
+          PORT=4000
+          DATABASE_URL=postgresql://postgres:password@localhost:5432/quicknest
+          REDIS_URL=redis://localhost:6379
+          PAYMENT_PROVIDER=sandbox
+          SANDBOX_PAYMENT_SECRET=$(gen 32)
+          ALLOWED_ORIGINS=http://localhost:3000
+          JWT_ACCESS_SECRET=$(gen 48)
+          JWT_REFRESH_SECRET=$(gen 48)
+          OTP_PEPPER=$(gen 32)
+          VERIFICATION_TOKEN_PEPPER=$(gen 32)
+          ENCRYPTION_KEY=$(gen 32)
+          HMAC_LOOKUP_PEPPER=$(gen 32)
+          UPLOAD_SIGNING_SECRET=$(gen 32)
+          PUBLIC_API_URL=http://localhost:4000
+          SMS_GATEWAY_URL=
+          SMS_GATEWAY_API_KEY=
+          EMAIL_GATEWAY_URL=
+          EMAIL_GATEWAY_API_KEY=
+          FIREBASE_PROJECT_ID=
+          FIREBASE_CLIENT_EMAIL=
+          FIREBASE_PRIVATE_KEY=
+          FIREBASE_DATABASE_URL=
+          ENV
+          sed -i 's/^ *//' server/.env
+
+      - name: Install, migrate, seed and build the server
+        working-directory: server
+        run: |
+          # The seed scripts read DATABASE_URL etc. from the environment.
+          set -a; . ./.env; set +a
+          npm ci --no-audit --no-fund
+          npx prisma generate
+          npx prisma migrate deploy
+          npm run prisma:seed
+          npx ts-node -T prisma/seed-demo-guest.ts
+          npm run build
+
+      - name: Start the server
+        working-directory: server
+        run: |
+          # NODE_ENV=test: no rate limits (the specs sign in many times) and the
+          # development OTP is written to the log, where the seed reads it.
+          set -a; . ./.env; set +a
+          nohup node dist/main > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4000/auth/me || true)
+            [ "$code" = "401" ] && echo "server is up" && exit 0
+            sleep 2
+          done
+          echo "server did not start"; tail -100 "$RUNNER_TEMP/server.log"; exit 1
+
+      - name: Install the portal and Chromium
+        working-directory: portal
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Run the browser tests
+        working-directory: portal
+        env:
+          CI: 'true'
+          LIVE_API_URL: http://localhost:4000
+          API_PROXY_TARGET: http://localhost:4000
+          LIVE_SERVER_LOG: ${{ runner.temp }}/server.log
+          PW_SCREENSHOT: 'on'
+        run: npx playwright test --reporter=list,html
+
+      - name: Upload the report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            portal/playwright-report
+            portal/test-results
+          retention-days: 14
+
+      - name: Upload the server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-log
+          path: ${{ runner.temp }}/server.log
+          retention-days: 14

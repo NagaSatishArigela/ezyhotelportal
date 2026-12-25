@@ -20,7 +20,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:3000',
     trace: 'on-first-retry',
-    screenshot: 'only-on-failure',
+    // PW_SCREENSHOT=on (the GitHub job) keeps a screenshot of every test.
+    screenshot: process.env.PW_SCREENSHOT === 'on' ? 'on' : 'only-on-failure',
   },
   projects: [
     { name: 'chromium', testIgnore: /live\//, use: { ...devices['Desktop Chrome'] } },
@@ -44,5 +45,6 @@ export default defineConfig({
     command: 'npm run dev',
     url: 'http://localhost:3000',
     reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
   },
 })
