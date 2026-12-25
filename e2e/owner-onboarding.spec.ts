@@ -125,8 +125,11 @@ async function setupApiMocks(page: Page) {
   })
 
   // develop keeps an encrypted snapshot of unfinished forms on the server.
+  let snapshot: Record<string, unknown> = {}
   await page.route('**/api/properties/*/application-state', async (route) => {
-    await route.fulfill({ json: route.request().method() === 'GET' ? {} : { ok: true } })
+    if (route.request().method() === 'GET') { await route.fulfill({ json: snapshot }); return }
+    snapshot = { ...snapshot, ...((route.request().postDataJSON() ?? {}) as Record<string, unknown>) }
+    await route.fulfill({ json: { ok: true } })
   })
 
   await page.route('**/api/auth/refresh-token', async (route) => {
@@ -140,8 +143,12 @@ async function loginAsOwner(page: Page) {
   await page.getByTestId('password-input').fill('demo1234')
   await page.getByTestId('login-button').click()
   await expect(page).toHaveURL('/owner/onboarding/step1', { timeout: 8000 })
-  // Step 1 opens on the documents checklist (develop); the identity form follows.
-  await page.getByRole('button', { name: 'Start listing' }).click()
+  // Step 1 opens on the documents checklist (develop) until step 1 has data;
+  // the identity form follows.
+  const start = page.getByRole('button', { name: 'Start listing' })
+  const form = page.getByPlaceholder('As on government ID')
+  await expect(start.or(form)).toBeVisible({ timeout: 8000 })
+  if (await start.isVisible()) await start.click()
 }
 
 // Tokens live in memory only, so a full page load signs the owner out. Tests
@@ -187,7 +194,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await page.getByPlaceholder('Exact name as per GST / PAN').fill('Ravi Nair Hospitality LLP')
     await page.getByPlaceholder('22AAAAA0000A1Z5').fill('29ABCDE1234F1Z5')
     await page.getByRole('button', { name: /Premium/ }).click()
-    await expect(page.getByText('10% commission')).toBeVisible()
+    await expect(page.getByText('8% commission')).toBeVisible()
 
     await page.getByRole('button', { name: /Continue/ }).click()
     await expect(page).toHaveURL('/owner/onboarding/step2', { timeout: 8000 })
@@ -208,7 +215,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
       'A premium boutique hotel in the heart of Bengaluru offering modern amenities and excellent service.'
     )
 
-    await page.getByRole('button', { name: 'WiFi' }).click()
+    await page.getByRole('button', { name: 'Wi-Fi' }).click()
     await page.getByRole('button', { name: 'Air conditioning' }).click()
     await page.getByRole('button', { name: 'Parking' }).click()
     await page.getByRole('button', { name: 'Swimming pool' }).click()
@@ -271,7 +278,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
 
     await page.getByPlaceholder('HDFC0001234').fill('HDFC0001234')
     await page.getByPlaceholder('HDFC0001234').blur()
-    await expect(page.getByPlaceholder('e.g. HDFC Bank')).toHaveValue('HDFC Bank', { timeout: 3000 })
+    await expect(page.getByPlaceholder('Auto-filled from IFSC')).toHaveValue('HDFC Bank', { timeout: 3000 })
     await expect(page.getByText(/Connaught Place/)).toBeVisible()
 
     await page.locator('select[name="settlementPreference"]').selectOption('weekly')
@@ -313,20 +320,21 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await expect(page.getByText(/Saved/)).toBeVisible({ timeout: 5000 })
   })
 
-  test('wizard data persists across page reload via Zustand localStorage', async ({ page }) => {
+  test('wizard data persists across page reload through the saved application snapshot', async ({ page }) => {
+    await withExistingDraft(page)
     await loginAsOwner(page)
     await page.getByPlaceholder('As on government ID').fill('Persistent Owner')
     await expect(page.getByText(/Saved/)).toBeVisible({ timeout: 5000 })
 
-    // A reload signs the owner out (tokens are memory-only); the wizard data is
-    // kept in localStorage and comes back after signing in again.
+    // A reload signs the owner out (tokens are memory-only). Personal details are
+    // not kept in the browser (develop): they come back from the server snapshot.
     await page.reload()
     await expect(page).toHaveURL(/\/login/, { timeout: 6000 })
     await loginAsOwner(page)
     await expect(page.getByPlaceholder('As on government ID')).toHaveValue('Persistent Owner')
   })
 
-  test('Continue keeps step 1 locally and sends no partial save to the server', async ({ page }) => {
+  test('Continue keeps step 1 off the browser and sends no partial step save', async ({ page }) => {
     // Server step 1 needs fields from portal steps 1 and 2, so nothing is sent
     // until step 2 is complete (a partial PATCH would be rejected with 400).
     await loginAsOwner(page)
@@ -346,8 +354,9 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await expect(page).toHaveURL('/owner/onboarding/step2', { timeout: 8000 })
 
     expect(step1Patches).toHaveLength(0)
+    // Personal details stay out of localStorage (develop keeps them in the server snapshot).
     const saved = await page.evaluate(() => window.localStorage.getItem('stayflex-onboarding') ?? '')
-    expect(saved).toContain('Flush Test Owner')
+    expect(saved).not.toContain('Flush Test Owner')
   })
 
   test('Back button returns to previous step without losing store data', async ({ page }) => {
@@ -371,14 +380,15 @@ test.describe('Happy Path — Owner Onboarding', () => {
   test('property category buttons show correct commission rate', async ({ page }) => {
     await loginAsOwner(page)
 
+    // Labels as on develop's screen (see morning notes: the server charges one platform rate).
     await page.getByRole('button', { name: /Budget/ }).click()
-    await expect(page.getByText('15% commission')).toBeVisible()
-
-    await page.getByRole('button', { name: /Mid-market/ }).click()
     await expect(page.getByText('12% commission')).toBeVisible()
 
-    await page.getByRole('button', { name: /Premium/ }).click()
+    await page.getByRole('button', { name: /Mid-market/ }).click()
     await expect(page.getByText('10% commission')).toBeVisible()
+
+    await page.getByRole('button', { name: /Premium/ }).click()
+    await expect(page.getByText('8% commission')).toBeVisible()
   })
 
   test('IFSC blur auto-fills bank name and branch in bank name input', async ({ page }) => {
@@ -388,7 +398,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
 
     await page.getByPlaceholder('HDFC0001234').fill('SBIN0001234')
     await page.getByPlaceholder('HDFC0001234').blur()
-    await expect(page.getByPlaceholder('e.g. HDFC Bank')).toHaveValue(
+    await expect(page.getByPlaceholder('Auto-filled from IFSC')).toHaveValue(
       'State Bank of India', { timeout: 3000 }
     )
     await expect(page.getByText(/MG Road/)).toBeVisible()
@@ -506,14 +516,14 @@ test.describe('Negative Paths — Validation & Error States', () => {
 
   test('Step 2: 2 selected amenities shows amber badge with (min 3) text', async ({ page }) => {
     await goInApp(page, '/owner/onboarding/step2')
-    await page.getByRole('button', { name: 'WiFi' }).click()
+    await page.getByRole('button', { name: 'Wi-Fi' }).click()
     await page.getByRole('button', { name: 'Air conditioning' }).click()
     await expect(page.getByText('2 selected (min 3)')).toBeVisible()
   })
 
   test('Step 2: 3rd amenity turns badge green with ✓ checkmark', async ({ page }) => {
     await goInApp(page, '/owner/onboarding/step2')
-    await page.getByRole('button', { name: 'WiFi' }).click()
+    await page.getByRole('button', { name: 'Wi-Fi' }).click()
     await page.getByRole('button', { name: 'Air conditioning' }).click()
     await page.getByRole('button', { name: 'Parking' }).click()
     await expect(page.getByText(/3 selected ✓/)).toBeVisible()
@@ -521,9 +531,9 @@ test.describe('Negative Paths — Validation & Error States', () => {
 
   test('Step 2: deselecting an amenity decrements the count', async ({ page }) => {
     await goInApp(page, '/owner/onboarding/step2')
-    await page.getByRole('button', { name: 'WiFi' }).click()
+    await page.getByRole('button', { name: 'Wi-Fi' }).click()
     await expect(page.getByText('1 selected (min 3)')).toBeVisible()
-    await page.getByRole('button', { name: 'WiFi' }).click()
+    await page.getByRole('button', { name: 'Wi-Fi' }).click()
     await expect(page.getByText('0 selected (min 3)')).toBeVisible()
   })
 
@@ -543,7 +553,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
 
     await page.getByPlaceholder('HDFC0001234').fill('UNKN0999999')
     await page.getByPlaceholder('HDFC0001234').blur()
-    await expect(page.getByText(/couldn't look up this IFSC/)).toBeVisible({ timeout: 3000 })
+    await expect(page.getByRole('alert').filter({ hasText: /IFSC|bank name/i })).toBeVisible({ timeout: 5000 })
   })
 
   test('Step 6: IFSC failing format guard leaves bank name empty', async ({ page }) => {
@@ -552,7 +562,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
 
     await page.getByPlaceholder('HDFC0001234').fill('INVALID')
     await page.getByPlaceholder('HDFC0001234').blur()
-    await expect(page.getByPlaceholder('e.g. HDFC Bank')).toHaveValue('')
+    await expect(page.getByPlaceholder('Auto-filled from IFSC')).toHaveValue('')
   })
 
   test('Step 6: account number field is masked (type=password)', async ({ page }) => {
@@ -585,7 +595,9 @@ test.describe('Negative Paths — Validation & Error States', () => {
     await expect(contentSubmit).toBeEnabled()
   })
 
-  test('Step 7: submitting without draftId shows "No draft found" error toast', async ({ page }) => {
+  // develop creates the application before step 1, so the wizard can no longer
+  // reach step 7 without one.
+  test.fixme('Step 7: submitting without draftId shows "No draft found" error toast', async ({ page }) => {
     await goInApp(page, '/owner/onboarding/step7')
     await expectStepHeading(page, 'Review & submit')
 

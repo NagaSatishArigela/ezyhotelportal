@@ -39,9 +39,12 @@ import {
   verifyIFSC, uploadFile, verifyPincode,
 } from '@/lib/portal-api'
 import { completeServerSteps } from '@/lib/onboarding-mapping'
-import { useNavigate } from '@tanstack/react-router'
 import { CappedPricePreview } from '@/components/owner/CappedPricePreview'
-import { DEFAULT_RATE_RULES, MIN_STAY_OPTIONS, checkRoomRates, minFulldayFor, normaliseMinStay } from '@/lib/pricing-rules'
+import {
+  DEFAULT_RATE_RULES, FIXED_ROOM_TYPE_LABELS, MIN_STAY_OPTIONS, ROOM_TYPE_ORDER,
+  checkRoomRates, minFulldayFor, normaliseMinStay, type FixedRoomType,
+} from '@/lib/pricing-rules'
+import { useNavigate } from '@tanstack/react-router'
 
 // ── Real auto-save hook ─────────────────────────────────────────────────────
 // Creates the property draft on first save, then saves each step to the backend.
@@ -376,11 +379,12 @@ export function Step2RoomsPricing() {
             <FieldWrapper label="PIN code" required error={errors.pincode?.message}>
               <div className="relative">
                 <Input
-                  {...register('pincode')}
+                  {...register('pincode', { onBlur: (e) => fetchPincode(e.target.value) })}
+                  aria-label="PIN code"
                   placeholder="6 digits"
                   maxLength={6}
+                  inputMode="numeric"
                   error={!!errors.pincode}
-                  onBlur={(e) => fetchPincode(e.target.value)}
                 />
                 {pincodeLoading && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-navy-400" />}
               </div>
@@ -765,12 +769,8 @@ const ROOM_AMENITIES = [
   'Attached bath', 'Safe', 'Work desk', 'Kitchenette',
 ]
 
-const ROOM_TYPE_OPTIONS = [
-  { value: 'ac',     label: 'AC room' },
-  { value: 'nonac',  label: 'Non-AC room' },
-  { value: 'dorm',   label: 'Dormitory' },
-  { value: 'suite',  label: 'Suite' },
-] as const
+// Room types are fixed (AC, Non-AC, Suite, Dorm) and unique per property.
+const ROOM_TYPE_OPTIONS = ROOM_TYPE_ORDER.map((value) => ({ value, label: FIXED_ROOM_TYPE_LABELS[value] }))
 
 
 
@@ -830,6 +830,7 @@ function RoomCard({ room, onUpdate, onDelete, bookingPolicy, dormitoryProperty, 
 }) {
   const [open, setOpen] = useState(false)
   const validation = roomSchema.safeParse(room)
+  const typeLabel = (room.type === 'dorm' && room.dormitory?.roomName) || room.name || FIXED_ROOM_TYPE_LABELS[room.type as FixedRoomType]
   const sellsHourly = bookingPolicy === 'hourly' || bookingPolicy === 'both'
   const sellsDay = bookingPolicy === 'fullday' || bookingPolicy === 'both'
   const rates = checkRoomRates(
@@ -844,9 +845,20 @@ function RoomCard({ room, onUpdate, onDelete, bookingPolicy, dormitoryProperty, 
 
   return (
     <div className="rounded-(--radius-lg) border border-border bg-white shadow-1 overflow-hidden">
-      <div className="flex items-center justify-between p-5 cursor-pointer" onClick={() => setOpen((o) => !o)}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-label={`${typeLabel} room details`}
+        className="flex items-center justify-between p-5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((o) => !o) }
+        }}
+      >
         <div>
-          <p className="font-display font-bold text-navy-900">{room.name}</p>
+          <p className="font-display font-bold text-navy-900">{typeLabel}</p>
           <p className="text-sm text-navy-500 mt-0.5">
             {room.count} rooms · {room.type === 'dorm' ? room.dormitory?.bedType ?? 'Bed type pending' : `${room.bedType} bed`} · Max {room.maxOccupancy} guests
             {room.hourlyRate ? ` · ₹${room.hourlyRate}/hr` : ''}
@@ -854,8 +866,8 @@ function RoomCard({ room, onUpdate, onDelete, bookingPolicy, dormitoryProperty, 
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={(e) => { e.stopPropagation(); onDelete() }} className="p-1.5 text-error-400 hover:text-error-600 rounded">
-            <Trash2 size={14} />
+          <button type="button" onClick={(e) => { e.stopPropagation(); onDelete() }} className="p-1.5 text-error-400 hover:text-error-600 rounded" aria-label={`Remove ${typeLabel}`}>
+            <Trash2 size={14} aria-hidden />
           </button>
           <ChevronDown size={16} className={cn('text-navy-400 transition-transform', open && 'rotate-180')} />
         </div>
@@ -984,20 +996,26 @@ export function Step4LegalTax() {
 
   useAutoSaveSnapshot({ rooms, seatingCapacity, houseRules }, triggerSave)
 
+  const minStay = normaliseMinStay(step2Data?.minBookingHours)
+  // AC, Non-AC and Suite are listed once each; dorm rooms can repeat (a hostel names each one).
+  const freeTypes = isDormitory
+    ? (['dorm'] as const)
+    : ROOM_TYPE_ORDER.filter((t) => t === 'dorm' || !rooms.some((r) => r.type === t))
   const addRoom = () => {
+    const type = freeTypes[0]
+    if (!type) return
     const newRoom: RoomData = {
       id: `r${Date.now()}`,
-      name: 'New room type',
-      // Next room type not listed yet (AC, Non-AC, Suite), then dorm rooms.
-      type: isDormitory ? 'dorm' : (['ac', 'nonac', 'suite'] as const).find((t) => !rooms.some((r) => r.type === t)) ?? 'dorm',
-      dormitory: isDormitory ? { linenProvided: [] } : undefined,
+      name: FIXED_ROOM_TYPE_LABELS[type],
+      type,
+      dormitory: type === 'dorm' && isDormitory ? { linenProvided: [] } : undefined,
       count: 4,
       maxOccupancy: 2,
       bedType: 'King',
       sizeNote: '',
       amenities: ['AC', 'TV'],
       hourlyRate: bookingPolicy !== 'fullday' ? 399 : undefined,
-      fulldayRate: bookingPolicy !== 'hourly' ? 3999 : undefined,
+      fulldayRate: bookingPolicy !== 'hourly' ? 2999 : undefined,
     }
     setRooms((prev) => [...prev, newRoom])
   }
@@ -1007,7 +1025,7 @@ export function Step4LegalTax() {
 
   return (
     <div className="space-y-6">
-      <StepHeader step={4} title="Rooms & pricing" subtitle="Define your room inventory with hourly and/or full-day rates. Smart tiers auto-generate." />
+      <StepHeader step={4} title="Rooms & pricing" subtitle="Add each room type once (AC, Non-AC, Suite, Dorm) with an hourly rate and a full-day price. Guests pay by the hour, and never more than the full-day price." />
 
       {/* Commission transparency */}
       <div className="rounded-(--radius-lg) border border-primary-200 bg-primary-50 p-5 flex flex-col sm:flex-row gap-4">
@@ -1037,13 +1055,13 @@ export function Step4LegalTax() {
             room={room}
             bookingPolicy={bookingPolicy}
             dormitoryProperty={isDormitory}
-            minBookingHours={normaliseMinStay(step2Data?.minBookingHours)}
+            minBookingHours={minStay}
             onUpdate={(updated) => setRooms((prev) => prev.map((r) => r.id === room.id ? updated : r))}
             onDelete={() => setRooms((prev) => prev.filter((r) => r.id !== room.id))}
           />
         ))}
-        <Button variant="outline" type="button" onClick={addRoom} className="w-full">
-          <Plus size={15} className="mr-1" /> Add room type
+        <Button variant="outline" type="button" onClick={addRoom} className="w-full" disabled={freeTypes.length === 0}>
+          <Plus size={15} className="mr-1" /> {freeTypes.length === 0 ? 'All four room types added' : `Add ${FIXED_ROOM_TYPE_LABELS[freeTypes[0]]} rooms`}
         </Button>
       </div>
 
@@ -1322,7 +1340,7 @@ function BankForm() {
                   placeholder="HDFC0001234"
                   error={!!errors.ifscCode}
                 />
-                <Button type="button" variant="outline" size="sm" onClick={lookupIFSC} disabled={ifscStatus === 'loading'}>
+                <Button type="button" variant="outline" size="sm" onClick={lookupIFSC} disabled={ifscStatus === 'loading'} aria-label="Look up IFSC code">
                   {ifscStatus === 'loading' ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
                 </Button>
               </div>
@@ -1333,6 +1351,12 @@ function BankForm() {
             <FieldWrapper label="Bank name" required error={errors.bankName?.message}>
               <Input {...register('bankName')} placeholder="Auto-filled from IFSC" error={!!errors.bankName} />
             </FieldWrapper>
+          </div>
+
+          {/* No bank-verification provider is connected yet, so nothing is claimed as verified here. */}
+          <div className="rounded-[12px] border border-border bg-navy-50 p-4">
+            <p className="font-semibold text-navy-900 text-sm">Check these details carefully</p>
+            <p className="text-xs text-navy-500 mt-0.5">Payouts go to this account. Match the account number and IFSC with your cheque book or bank app.</p>
           </div>
 
           <FieldWrapper label="Settlement preference">

@@ -58,7 +58,7 @@ test('walk all seven screens, revisit completed steps, and resume without local 
   await fill('city', 'Hyderabad')
   await fill('state', 'Telangana')
   await page.locator('textarea[name="description"]').fill('A comfortable centrally located hotel for short and long stays.')
-  for (const name of ['WiFi', 'Parking', 'Air conditioning']) await page.getByRole('button', { name, exact: true }).click()
+  for (const name of ['Wi-Fi', 'Parking', 'Air conditioning']) await page.getByRole('button', { name, exact: true }).click()
   await next(); await current(3); await complete(2)
   await page.getByLabel('Add Exterior / entrance photos', { exact: true }).setInputFiles({ name: 'hotel.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=', 'base64') })
   await expect(page.getByRole('button', { name: 'Preview Exterior / entrance photo', exact: true })).toBeVisible()
