@@ -20,10 +20,10 @@ export const STATE_FILE = join(here, '.state.json')
 const SERVER_LOG = process.env.LIVE_SERVER_LOG ?? '/tmp/qa-server.log'
 
 export const ACCOUNTS = {
-  owner: { email: 'owner@ezyhotels.com', password: process.env.SEED_OWNER_PASSWORD ?? 'Owner@123!' },
-  admin: { email: 'admin@ezyhotels.com', password: process.env.SEED_ADMIN_PASSWORD ?? 'Admin@123!' },
-  superAdmin: { email: 'superadmin@ezyhotels.com', password: process.env.SEED_ADMIN_PASSWORD ?? 'Admin@123!' },
-  support: { email: 'support@ezyhotels.com', password: process.env.SEED_SUPPORT_PASSWORD ?? 'Support@123!' },
+  owner: { email: 'owner@ezyhotels.com', password: process.env.SEED_OWNER_PASSWORD ?? '' },
+  admin: { email: 'admin@ezyhotels.com', password: process.env.SEED_ADMIN_PASSWORD ?? (process.env.SEED_ADMIN_PASSWORD ?? '') },
+  superAdmin: { email: 'superadmin@ezyhotels.com', password: process.env.SEED_ADMIN_PASSWORD ?? (process.env.SEED_ADMIN_PASSWORD ?? '') },
+  support: { email: 'support@ezyhotels.com', password: process.env.SEED_SUPPORT_PASSWORD ?? '' },
   guest: { email: 'demo.guest@payperhour.test', password: 'Guest@12345' },
   manager: { email: 'qa.manager@ezyhotels.test', password: 'Manager@123!', phone: '9811100001', name: 'Qa Manager' },
 }

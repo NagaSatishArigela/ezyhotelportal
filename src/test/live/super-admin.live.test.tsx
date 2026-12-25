@@ -9,7 +9,7 @@ const user = userEvent.setup()
 describe('super admin settings (live)', () => {
   let token: string
   beforeAll(async () => {
-    token = await serverToken('superadmin@ezyhotels.com', 'Admin@123!')
+    token = await serverToken('superadmin@ezyhotels.com', (process.env.SEED_ADMIN_PASSWORD ?? ''))
     await signIn('superAdmin')
   })
 

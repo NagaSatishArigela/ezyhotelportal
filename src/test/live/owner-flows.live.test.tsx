@@ -20,7 +20,7 @@ const settings = () => server<{ cleaningBufferMinutes: number; minBookingHours: 
 describe('owner flows (live)', () => {
   beforeAll(async () => {
     st = liveState()
-    owner = await serverToken('owner@ezyhotels.com', 'Owner@123!')
+    owner = await serverToken('owner@ezyhotels.com', (process.env.SEED_OWNER_PASSWORD ?? ''))
     await signIn('owner')
     switchProperty(st.mainPropertyId)
   })

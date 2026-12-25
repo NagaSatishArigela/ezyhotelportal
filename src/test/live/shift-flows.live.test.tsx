@@ -31,7 +31,7 @@ describe('shift flows (live)', () => {
     await user.click(within(last).getByRole('button', { name: 'Acknowledge' }))
     await waitForNetwork()
     expect(failures).toEqual([])
-    const owner = await serverToken('owner@ezyhotels.com', 'Owner@123!')
+    const owner = await serverToken('owner@ezyhotels.com', (process.env.SEED_OWNER_PASSWORD ?? ''))
     const h = await server<{ latest: { text: string; acknowledgedAt: string | null } }>('GET', `/owner/properties/${st.mainPropertyId}/desk/handover`, undefined, owner)
     expect(h.latest.text).toBe(note)
     expect(h.latest.acknowledgedAt).not.toBeNull()
@@ -39,7 +39,7 @@ describe('shift flows (live)', () => {
   })
 
   it('closes yesterday from the day report, and refuses older days', async () => {
-    const owner = await serverToken('owner@ezyhotels.com', 'Owner@123!')
+    const owner = await serverToken('owner@ezyhotels.com', (process.env.SEED_OWNER_PASSWORD ?? ''))
     const date = addDays(istDateString(), -1)
     const before = await server<{ closed: boolean }>('GET', `/owner/properties/${st.mainPropertyId}/desk/day-close?date=${date}`, undefined, owner)
     await signIn('owner')

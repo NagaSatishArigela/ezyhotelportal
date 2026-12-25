@@ -23,11 +23,11 @@ const TOKENS = path.join(ROOT, 'e2e/live/.tokens.json')
 const STATE = path.join(ROOT, 'e2e/live/.state.json')
 
 export const ACCOUNTS = {
-  owner: ['owner@ezyhotels.com', 'Owner@123!'],
+  owner: ['owner@ezyhotels.com', (process.env.SEED_OWNER_PASSWORD ?? '')],
   manager: ['qa.manager@ezyhotels.test', 'Manager@123!'],
-  admin: ['admin@ezyhotels.com', 'Admin@123!'],
-  support: ['support@ezyhotels.com', 'Support@123!'],
-  superAdmin: ['superadmin@ezyhotels.com', 'Admin@123!'],
+  admin: ['admin@ezyhotels.com', (process.env.SEED_ADMIN_PASSWORD ?? '')],
+  support: ['support@ezyhotels.com', (process.env.SEED_SUPPORT_PASSWORD ?? '')],
+  superAdmin: ['superadmin@ezyhotels.com', (process.env.SEED_ADMIN_PASSWORD ?? '')],
 } as const
 
 export interface LiveState {
