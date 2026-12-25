@@ -320,7 +320,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await expect(contentSubmit).toBeEnabled()
 
     await contentSubmit.click()
-    await expect(page.getByText(/Application submitted/)).toBeVisible({ timeout: 6000 })
+    await expect(page.getByText(/Application submitted/).first()).toBeVisible({ timeout: 6000 })
   })
 
   // ── Focused happy-path sub-tests ───────────────────────────────────────────
