@@ -60,6 +60,7 @@ function step1(name: string) {
     ownerLastName: 'Owner',
     category: 'mid',
     description: 'Seeded by the portal QA suite.',
+    receptionMobile: '9876500001',
   }
 }
 const STEP2 = {

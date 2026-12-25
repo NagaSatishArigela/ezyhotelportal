@@ -67,17 +67,19 @@ jobs:
         with:
           node-version: 22
 
-      - name: Start object storage (MinIO) for uploads
+      # S3-compatible stand-in for the hotel documents bucket (moto's S3
+      # server): presigned uploads and the server's document checks run as
+      # they do against real object storage. Nothing leaves the runner.
+      - name: Start object storage for uploads
         run: |
-          docker run -d --name minio -p 9000:9000 \
-            -e MINIO_ROOT_USER=ezyhotels-ci -e MINIO_ROOT_PASSWORD=ezyhotels-ci-secret \
-            minio/minio:latest server /data
+          python3 -m pip install --quiet "moto[server]"
+          nohup moto_server -H 127.0.0.1 -p 9000 > "$RUNNER_TEMP/s3.log" 2>&1 &
           for i in $(seq 1 30); do
-            curl -sf http://localhost:9000/minio/health/live && break
-            sleep 2
+            curl -s -o /dev/null http://127.0.0.1:9000/ && break
+            sleep 1
           done
           AWS_ACCESS_KEY_ID=ezyhotels-ci AWS_SECRET_ACCESS_KEY=ezyhotels-ci-secret AWS_DEFAULT_REGION=us-east-1 \
-            aws --endpoint-url http://localhost:9000 s3 mb s3://ezyhotels-e2e
+            aws --endpoint-url http://127.0.0.1:9000 s3 mb s3://ezyhotels-e2e
 
       - name: Generate per-run secrets and seed passwords
         run: |
@@ -103,7 +105,7 @@ jobs:
           VERIFICATION_TOKEN_PEPPER=$(gen 32)
           ENCRYPTION_KEY=$(gen 32)
           HMAC_LOOKUP_PEPPER=$(gen 32)
-          S3_ENDPOINT=http://localhost:9000
+          S3_ENDPOINT=http://127.0.0.1:9000
           S3_BUCKET=ezyhotels-e2e
           S3_REGION=us-east-1
           S3_ACCESS_KEY_ID=ezyhotels-ci
