@@ -12,7 +12,9 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/api': {
-        target: 'https://ezyhotelserver-production.up.railway.app',
+        // Local server by default; set API_PROXY_TARGET to point the dev
+        // server elsewhere. Never default to production from a dev machine.
+        target: process.env.API_PROXY_TARGET ?? 'http://localhost:4000',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

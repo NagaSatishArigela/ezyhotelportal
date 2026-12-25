@@ -327,8 +327,12 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
   )
 }
 
-export function AdminVerificationPage() {
-  const [status, setStatus] = useState<PropertyStatus>('pending_review')
+export function AdminVerificationPage({
+  initialStatus = 'pending_review',
+  title = 'Property moderation',
+  subtitle = 'Review onboarding submissions, approve, reject, or request changes.',
+}: { initialStatus?: PropertyStatus; title?: string; subtitle?: string } = {}) {
+  const [status, setStatus] = useState<PropertyStatus>(initialStatus)
   const [reviewingId, setReviewingId] = useState<string | null>(null)
 
   const { data, isLoading } = useQuery({
@@ -338,7 +342,7 @@ export function AdminVerificationPage() {
 
   return (
     <div className="space-y-6">
-      <AdminHeader title="Property moderation" subtitle="Review onboarding submissions, approve, reject, or request changes." />
+      <AdminHeader title={title} subtitle={subtitle} />
 
       <Tabs value={status} onValueChange={(value) => setStatus(value as PropertyStatus)}>
         <TabsList className="border-border">

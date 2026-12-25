@@ -216,7 +216,7 @@ export function SuperAdminSettingsPage() {
           {data && (
             <p className="text-xs text-navy-400">
               Last updated:{' '}
-              {new Date(data.updatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+              {new Date(data.updatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}
             </p>
           )}
 

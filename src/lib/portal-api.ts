@@ -41,6 +41,20 @@ export interface PortalLoginResult {
   properties: PartnerProperty[] | null
 }
 
+export interface PortalServerUser {
+  id: string
+  name: string | null
+  phone: string
+  email: string
+  globalRole: GlobalRole
+  status?: string
+}
+
+export interface PortalTokens {
+  accessToken: string
+  refreshToken: string
+}
+
 /**
  * Replaces the mock authApi.login().
  * 1. POST /auth/login       → tokens + server user
@@ -50,20 +64,16 @@ export interface PortalLoginResult {
 export async function portalLogin(email: string, password: string): Promise<PortalLoginResult> {
   // Step 1 — login
   const { data: loginData } = await api.post<{
-    user: {
-      id: string
-      name: string | null
-      phone: string
-      email: string
-      globalRole: GlobalRole
-      status: string
-    }
-    tokens: { accessToken: string; refreshToken: string; tokenType: string; expiresIn: number }
+    user: PortalServerUser
+    tokens: PortalTokens & { tokenType: string; expiresIn: number }
   }>('/auth/login', { email, password })
+  return portalSession(loginData.user, loginData.tokens)
+}
 
-  const { user: srv, tokens } = loginData
+/** Steps 2–3 of sign-in: turn a server user + tokens into the portal session. */
+export async function portalSession(srv: PortalServerUser, tokens: PortalTokens): Promise<PortalLoginResult> {
   let role = mapRole(srv.globalRole)
-  const name = srv.name ?? email.split('@')[0]
+  const name = srv.name ?? srv.email.split('@')[0]
 
   let onboardingStatus: OnboardingStatus = 'approved' // default for admins
   let propertyId: string | undefined

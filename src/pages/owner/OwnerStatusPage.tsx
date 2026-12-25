@@ -43,11 +43,14 @@ export function OwnerStatusPage() {
   const [liveTimeline, setLiveTimeline] = useState<{ label: string; status: 'done' | 'current' | 'pending'; at: string | null }[]>([])
   const [revisionItems, setRevisionItems] = useState<RevisionItem[]>([])
   const [revisionLoaded, setRevisionLoaded] = useState(false)
+  // The server's submission reference (e.g. PPH-2026-00001) is what support asks for.
+  const [submissionRef, setSubmissionRef] = useState<string | null>(null)
   useEffect(() => {
     if (!propertyId) { setRevisionLoaded(true); return }
     getPropertyStatus(propertyId)
       .then((res) => {
         if (res.timeline) setLiveTimeline(res.timeline)
+        setSubmissionRef(res.submissionRef ?? null)
         setRevisionItems(latestRevisionItems(res.revisionNotes))
       })
       .catch(() => { /* use static fallback */ })
@@ -163,7 +166,7 @@ export function OwnerStatusPage() {
 
         <StatusTracker
           status={submittedLocally ? 'submitted' : onboardingStatus}
-          referenceId={draftId ?? undefined}
+          referenceId={submissionRef ?? undefined}
         />
 
         {/* What's editable */}
@@ -247,7 +250,7 @@ export function OwnerStatusPage() {
           </p>
         </div>
 
-        <StatusTracker status={onboardingStatus} referenceId={draftId ?? undefined} />
+        <StatusTracker status={onboardingStatus} referenceId={submissionRef ?? undefined} />
 
         {/* Revision notes — the exact items the admin flagged for this property */}
         <div className="rounded-(--radius-lg) border border-warning-400 bg-warning-50 p-5">
@@ -312,7 +315,7 @@ export function OwnerStatusPage() {
   if (onboardingStatus === 'approved') {
     return (
       <div className="max-w-2xl mx-auto space-y-6 py-8 px-4">
-        <StatusTracker status="approved" referenceId={draftId ?? undefined} />
+        <StatusTracker status="approved" referenceId={submissionRef ?? undefined} />
         <Button
           className="w-full"
           size="lg"
@@ -333,7 +336,7 @@ export function OwnerStatusPage() {
           <h1 className="font-display font-bold text-2xl text-navy-900">Application not approved</h1>
           <p className="text-navy-500 text-sm mt-1">Unfortunately we couldn't approve this listing.</p>
         </div>
-        <StatusTracker status="rejected" referenceId={draftId ?? undefined} />
+        <StatusTracker status="rejected" referenceId={submissionRef ?? undefined} />
         <div className="rounded-(--radius-lg) border border-border bg-white p-5 shadow-1">
           <p className="font-semibold text-navy-900 mb-2">Next steps</p>
           <p className="text-sm text-navy-600">
@@ -355,7 +358,7 @@ export function OwnerStatusPage() {
           <h1 className="font-display font-bold text-2xl text-navy-900">Listing suspended</h1>
           <p className="text-navy-500 text-sm mt-1">Your property is not currently accepting bookings.</p>
         </div>
-        <StatusTracker status="suspended" referenceId={draftId ?? undefined} />
+        <StatusTracker status="suspended" referenceId={submissionRef ?? undefined} />
         <div className="rounded-(--radius-lg) border border-border bg-white p-5 shadow-1">
           <p className="font-semibold text-navy-900 mb-2">Next steps</p>
           <p className="text-sm text-navy-600">
@@ -376,7 +379,7 @@ export function OwnerStatusPage() {
         <h1 className="font-display font-bold text-2xl text-navy-900">Application status</h1>
         <p className="text-navy-500 text-sm mt-1">Track your property verification progress</p>
       </div>
-      <StatusTracker status={onboardingStatus} referenceId={draftId ?? undefined} />
+      <StatusTracker status={onboardingStatus} referenceId={submissionRef ?? undefined} />
     </div>
   )
 }

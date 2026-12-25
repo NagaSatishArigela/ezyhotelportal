@@ -15,6 +15,7 @@ export function formatINR(amount: number): string {
 
 export function formatDate(date: string | Date): string {
   return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
     day: '2-digit',
     month: 'short',
     year: 'numeric',

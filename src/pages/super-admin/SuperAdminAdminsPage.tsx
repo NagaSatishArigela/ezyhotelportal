@@ -125,7 +125,7 @@ export function SuperAdminAdminsPage() {
                     <td className="px-4 py-4"><RoleBadge role={admin.globalRole} /></td>
                     <td className="px-4 py-4"><StatusBadge status={admin.status} /></td>
                     <td className="px-4 py-4 text-navy-500">
-                      {new Date(admin.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {new Date(admin.createdAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
                     <td className="px-4 py-4 text-right">
                       {canToggle && (

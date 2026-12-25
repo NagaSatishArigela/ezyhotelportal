@@ -18,6 +18,7 @@ import { ownerBookingsApi, type OwnerBookingItem, type OwnerBookingStatus } from
 import { ownerDashboardApi } from '@/lib/api/ownerDashboard'
 import { ownerAnalyticsApi } from '@/lib/api/ownerAnalytics'
 import { ownerAvailabilityApi } from '@/lib/api/ownerAvailability'
+import { istDateString } from '@/lib/ist'
 import { OwnerReviewsView } from './OwnerReviewsView'
 import { OwnerPayoutsView } from './OwnerPayoutsView'
 
@@ -43,7 +44,7 @@ const STATUS_LABEL: Record<OwnerBookingStatus, string> = {
 }
 const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString('en-IN')}`
 const fmtDateTime = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
+  new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
 
 // ── Shared helpers ─────────────────────────────────────────────────────────
 
@@ -241,7 +242,7 @@ export function OwnerAvailabilityPage() {
     enabled: !!propertyId,
   })
   const [roomTypeId, setRoomTypeId] = useState('')
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => istDateString())
 
   useEffect(() => {
     if (!roomTypeId && rooms && rooms.length > 0) setRoomTypeId(rooms[0].id)

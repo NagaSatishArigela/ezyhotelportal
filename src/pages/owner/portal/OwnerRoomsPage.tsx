@@ -18,7 +18,8 @@ import {
   roomTypeLabel,
   rupeesFromPaise,
 } from '@/lib/pricing-rules'
-import { fmtDateTimeIST } from '@/lib/ist'
+import { fmtDateTimeIST, istDateString } from '@/lib/ist'
+import { deskApi, deskKeys } from '@/lib/api/desk'
 import { ErrorBlock, LoadingBlock, NoPropertyNotice, PageHeader, Panel, StatusChip } from './owner-ui'
 
 function sortRooms(rooms: OwnerRoom[]): OwnerRoom[] {
@@ -249,10 +250,17 @@ export function OwnerRoomsPage() {
     queryFn: () => ownerSettingsApi.get(propertyId as string),
     enabled: !!propertyId && isOwner,
   })
+  // Managers can't read settings: the public stay limits carry the same minimum.
+  const firstRoomId = rooms?.[0]?.id
+  const { data: limits } = useQuery({
+    queryKey: deskKeys.stayLimits(propertyId, firstRoomId ?? ''),
+    queryFn: () => deskApi.stayLimits(propertyId as string, firstRoomId as string, istDateString()),
+    enabled: !!propertyId && !isOwner && !!firstRoomId,
+  })
 
   if (!propertyId) return <NoPropertyNotice />
 
-  const minStay = normaliseMinStay(settings?.minBookingHours)
+  const minStay = normaliseMinStay(isOwner ? settings?.minBookingHours : limits?.minHours)
   const list = sortRooms(rooms ?? [])
 
   return (
