@@ -25,7 +25,7 @@ import { useOnboardingStore } from '@/store/onboarding.store'
 import { useAutoSave } from '@/hooks/useAutoSave'
 import {
   createPropertyDraft, saveOnboardingStep, submitOnboarding,
-  verifyIFSC, pennyDrop, uploadFile, verifyPincode,
+  verifyIFSC, uploadFile, verifyPincode,
 } from '@/lib/portal-api'
 import { completeServerSteps } from '@/lib/onboarding-mapping'
 import { CappedPricePreview } from '@/components/owner/CappedPricePreview'
@@ -435,11 +435,12 @@ export function Step2RoomsPricing() {
             <FieldWrapper label="PIN code" required error={errors.pincode?.message}>
               <div className="relative">
                 <Input
-                  {...register('pincode')}
+                  {...register('pincode', { onBlur: (e) => fetchPincode(e.target.value) })}
+                  aria-label="PIN code"
                   placeholder="6 digits"
                   maxLength={6}
+                  inputMode="numeric"
                   error={!!errors.pincode}
-                  onBlur={(e) => fetchPincode(e.target.value)}
                 />
                 {pincodeLoading && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-navy-400" />}
               </div>
@@ -943,7 +944,18 @@ function RoomCard({ room, onUpdate, onDelete, bookingPolicy, usedTypes, minBooki
 
   return (
     <div className="rounded-(--radius-lg) border border-border bg-white shadow-1 overflow-hidden">
-      <div className="flex items-center justify-between p-5 cursor-pointer" onClick={() => setOpen((o) => !o)}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-label={`${typeLabel} room details`}
+        className="flex items-center justify-between p-5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((o) => !o) }
+        }}
+      >
         <div>
           <p className="font-display font-bold text-navy-900">{typeLabel}</p>
           <p className="text-sm text-navy-500 mt-0.5">
@@ -953,8 +965,8 @@ function RoomCard({ room, onUpdate, onDelete, bookingPolicy, usedTypes, minBooki
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={(e) => { e.stopPropagation(); onDelete() }} className="p-1.5 text-error-400 hover:text-error-600 rounded">
-            <Trash2 size={14} />
+          <button type="button" onClick={(e) => { e.stopPropagation(); onDelete() }} className="p-1.5 text-error-400 hover:text-error-600 rounded" aria-label={`Remove ${typeLabel}`}>
+            <Trash2 size={14} aria-hidden />
           </button>
           <ChevronDown size={16} className={cn('text-navy-400 transition-transform', open && 'rotate-180')} />
         </div>
@@ -1399,7 +1411,6 @@ export function Step6BankAccount() {
 
   const [ifscStatus, setIfscStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle')
   const [bankBranch, setBankBranch] = useState('')
-  const [pennyStatus, setPennyStatus] = useState<'idle' | 'loading' | 'ok'>('idle')
 
   const lookupIFSC = async () => {
     const code = watch('ifscCode').toUpperCase()
@@ -1411,21 +1422,11 @@ export function Step6BankAccount() {
       setBankBranch(`${res.branch}, ${res.city}`)
       setIfscStatus('ok')
     } catch {
+      // Keep whatever bank name the owner typed; the lookup only fills it in when it knows the IFSC.
       setIfscStatus('error')
-      setValue('bankName', '')
     }
   }
 
-  const runPennyDrop = async () => {
-    setPennyStatus('loading')
-    try {
-      const res = await pennyDrop()
-      if (res.success) { setPennyStatus('ok'); toast.success(res.message) }
-    } catch {
-      toast.error('Penny drop failed. Check account details.')
-      setPennyStatus('idle')
-    }
-  }
 
   return (
     <div className="space-y-6">
@@ -1461,40 +1462,29 @@ export function Step6BankAccount() {
             <FieldWrapper label="IFSC code" required error={errors.ifscCode?.message}>
               <div className="flex gap-2">
                 <Input
-                  {...register('ifscCode')}
+                  {...register('ifscCode', { onBlur: lookupIFSC })}
+                  aria-label="IFSC code"
                   className="font-mono uppercase"
                   placeholder="HDFC0001234"
                   error={!!errors.ifscCode}
-                  onBlur={lookupIFSC}
                 />
-                <Button type="button" variant="outline" size="sm" onClick={lookupIFSC} disabled={ifscStatus === 'loading'}>
+                <Button type="button" variant="outline" size="sm" onClick={lookupIFSC} disabled={ifscStatus === 'loading'} aria-label="Look up IFSC code">
                   {ifscStatus === 'loading' ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
                 </Button>
               </div>
               {ifscStatus === 'ok' && <p className="text-xs text-success-700 mt-1">✓ {bankBranch}</p>}
-              {ifscStatus === 'error' && <p className="text-xs text-error-500 mt-1">IFSC not found. Try HDFC0001234, SBIN0001234, or ICIC0001234</p>}
+              {ifscStatus === 'error' && <p className="text-xs text-navy-500 mt-1">We couldn't look up this IFSC. Check it against your cheque book; you can still continue.</p>}
             </FieldWrapper>
 
             <FieldWrapper label="Bank name" required error={errors.bankName?.message}>
-              <Input {...register('bankName')} placeholder="Auto-filled from IFSC" error={!!errors.bankName} />
+              <Input {...register('bankName')} placeholder="e.g. HDFC Bank" error={!!errors.bankName} />
             </FieldWrapper>
           </div>
 
-          {/* Penny drop */}
-          <div className={cn(
-            'rounded-[12px] border p-4 flex items-center gap-4 transition-colors',
-            pennyStatus === 'ok' ? 'border-success-500 bg-success-50' : 'border-border bg-navy-50'
-          )}>
-            <div className="flex-1">
-              <p className="font-semibold text-navy-900 text-sm">Verify bank account</p>
-              <p className="text-xs text-navy-500 mt-0.5">We deposit ₹1 to confirm the account is active. It's returned within 24 hours.</p>
-            </div>
-            {pennyStatus === 'ok'
-              ? <Badge variant="green"><CheckCircle size={12} className="mr-1" />Verified</Badge>
-              : <Button type="button" size="sm" variant="outline" onClick={runPennyDrop} disabled={pennyStatus === 'loading'}>
-                  {pennyStatus === 'loading' ? <><Loader2 size={12} className="animate-spin mr-1" />Verifying…</> : 'Verify now'}
-                </Button>
-            }
+          {/* No bank-verification provider is connected yet, so nothing is claimed as verified here. */}
+          <div className="rounded-[12px] border border-border bg-navy-50 p-4">
+            <p className="font-semibold text-navy-900 text-sm">Check these details carefully</p>
+            <p className="text-xs text-navy-500 mt-0.5">Payouts go to this account. Match the account number and IFSC with your cheque book or bank app.</p>
           </div>
 
           <FieldWrapper label="Settlement preference">

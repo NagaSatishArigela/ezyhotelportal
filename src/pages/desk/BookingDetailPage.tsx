@@ -7,7 +7,7 @@ import { ActionButton, Panel, SectionLabel, StatusPill, WalkInBadge } from '@/co
 import { deskApi, deskKeys, type BookingDetail } from '@/lib/api/desk'
 import { apiErrorMessage } from '@/lib/api-error'
 import { idTypeLabel, inr, noteCategoryLabel, paymentMethodLabel, roomTypeLabel } from '@/lib/desk/labels'
-import { isDue, isLate, isPaid, nextAction } from '@/lib/desk/status'
+import { isDue, isLate, nextAction, paymentDetail } from '@/lib/desk/status'
 import { formatISTDateTime, formatISTTime, formatISTTimeSmart, stayLabel } from '@/lib/ist'
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
@@ -118,13 +118,7 @@ function BookingView({ b, now }: { b: BookingDetail; now: number }) {
           <Row k="Room charge">{base != null ? inr(base) : '—'}</Row>
           <Row k="GST">{gst != null ? `${inr(gst)}${gstRate != null ? ` (${gstRate}%)` : ''}` : '—'}</Row>
           <Row k="Total"><b>{inr(total)}</b></Row>
-          <Row k="Payment">
-            {b.source === 'walk_in'
-              ? 'Paid at the desk'
-              : b.paymentStatus === 'refunded'
-                ? `Refunded${b.refundAmountPaise != null ? ` ${inr(b.refundAmountPaise)}` : ''}`
-                : isPaid(b) ? 'Paid in app' : 'Unpaid · auto-cancels unless paid in app'}
-          </Row>
+          <Row k="Payment">{paymentDetail(b)}</Row>
           {b.specialRequests && <Row k="Guest request">{b.specialRequests}</Row>}
         </dl>
 

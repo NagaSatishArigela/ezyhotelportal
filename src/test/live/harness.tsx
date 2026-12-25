@@ -43,7 +43,15 @@ export const liveState = (): LiveState => JSON.parse(readFileSync(STATE, 'utf8')
 export interface Failure { method: string; url: string; status: number | string; body: string }
 let pending = 0
 export const failures: Failure[] = []
-api.interceptors.request.use((c: InternalAxiosRequestConfig) => { pending++; return c })
+/** Every request the portal sent (method, url, JSON body), newest last. */
+export const requests: { method: string; url: string; body: unknown }[] = []
+api.interceptors.request.use((c: InternalAxiosRequestConfig) => {
+  pending++
+  let body: unknown = c.data
+  if (typeof body === 'string') { try { body = JSON.parse(body) } catch { /* keep text */ } }
+  requests.push({ method: (c.method ?? 'get').toUpperCase(), url: c.url ?? '', body })
+  return c
+})
 api.interceptors.response.use(
   (r) => { pending--; return r },
   (e: AxiosError) => {

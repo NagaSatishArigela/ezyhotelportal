@@ -62,10 +62,10 @@ const STEP2 = {
 }
 const STEP3 = {
   rooms: [
-    { type: 'ac', count: 6, hourlyRate: 400, fulldayRate: 2400, maxOccupancy: 2 },
-    { type: 'nonac', count: 4, hourlyRate: 250, fulldayRate: 1500, maxOccupancy: 2 },
-    { type: 'suite', count: 2, hourlyRate: 900, fulldayRate: 5400, maxOccupancy: 3 },
-    { type: 'dorm', count: 8, hourlyRate: 120, fulldayRate: 700, maxOccupancy: 1 },
+    { type: 'ac', count: 30, hourlyRate: 400, fulldayRate: 2400, maxOccupancy: 2 },
+    { type: 'nonac', count: 30, hourlyRate: 250, fulldayRate: 1500, maxOccupancy: 2 },
+    { type: 'suite', count: 10, hourlyRate: 900, fulldayRate: 5400, maxOccupancy: 3 },
+    { type: 'dorm', count: 40, hourlyRate: 120, fulldayRate: 700, maxOccupancy: 1 },
   ],
   minBookingHours: 2,
   defaultCheckinTime: '12:00',
@@ -174,8 +174,13 @@ export async function seed(): Promise<LiveState> {
   const annexPropertyId = await propertyFor(owner, 'QA Annex Vizag', true, admin)
   const draftPropertyId = await propertyFor(owner, 'QA New Wing Draft', false, admin)
 
-  const rooms = await call<{ id: string; type: string }[]>('GET', `/properties/${mainPropertyId}/rooms`, undefined, owner)
+  const rooms = await call<{ id: string; type: string; count: number }[]>('GET', `/properties/${mainPropertyId}/rooms`, undefined, owner)
   const roomTypes = Object.fromEntries(rooms.map((r) => [r.type, r.id]))
+  // Plenty of rooms so repeated test runs never run the hotel out of capacity.
+  for (const r of rooms) {
+    const want = STEP3.rooms.find((x) => x.type === r.type)?.count ?? r.count
+    if (r.count < want) await call('PATCH', `/properties/${mainPropertyId}/rooms/${r.id}`, { count: want }, owner)
+  }
 
   await ensureManager(owner, mainPropertyId)
 

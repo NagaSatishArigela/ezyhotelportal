@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { deskState, nextAction, needsEarlyCheckoutConfirm } from '@/lib/desk/status'
+import { deskState, nextAction, needsEarlyCheckoutConfirm, paymentDetail, paymentLine } from '@/lib/desk/status'
 import type { DeskBooking } from '@/lib/api/desk'
 
 const NOW = new Date('2026-12-06T13:45:00Z').getTime() // 7:15 PM IST
@@ -60,5 +60,24 @@ describe('deskState (prototype stLabel)', () => {
   it('asks before an early check-out only when more than 15 min remain', () => {
     expect(needsEarlyCheckoutConfirm(b({ status: 'checked_in', checkOutAt: at(60) }), NOW)).toBe(true)
     expect(needsEarlyCheckoutConfirm(b({ status: 'checked_in', checkOutAt: at(10) }), NOW)).toBe(false)
+  })
+})
+
+describe('payment lines', () => {
+  it('cancel and refund: the refund shows even before the gateway marks it refunded', () => {
+    const cancelled = b({ status: 'cancelled', paymentStatus: 'success', refundAmountPaise: 378000 })
+    expect(paymentLine(cancelled)).toBe('Refund of ₹3,780 started')
+    expect(paymentDetail(cancelled)).toBe('Refund of ₹3,780 started')
+    expect(paymentLine(b({ paymentStatus: 'refunded', refundAmountPaise: 100000 }))).toBe('Refunded ₹1,000')
+  })
+
+  it('an unpaid booking that is over is "Not paid", not "auto-cancels"', () => {
+    expect(paymentDetail(b({ status: 'cancelled', paymentStatus: 'pending' }))).toBe('Not paid')
+    expect(paymentDetail(b({ status: 'pending_payment', paymentStatus: 'pending' }))).toBe('Unpaid · auto-cancels unless paid in app')
+    expect(paymentLine(b({ status: 'confirmed', paymentStatus: 'success' }))).toBe('Paid in app')
+  })
+
+  it('walk-ins show the desk payment method', () => {
+    expect(paymentLine(b({ source: 'walk_in', paymentMethod: 'hotel_upi' }))).toMatch(/at desk$/)
   })
 })

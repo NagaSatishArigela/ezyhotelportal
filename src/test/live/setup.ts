@@ -18,3 +18,5 @@ window.scrollTo = () => {}
 Element.prototype.scrollIntoView ??= () => {}
 Element.prototype.hasPointerCapture ??= () => false
 Element.prototype.releasePointerCapture ??= () => {}
+URL.createObjectURL ??= () => 'blob:jsdom'
+URL.revokeObjectURL ??= () => {}

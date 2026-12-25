@@ -1,6 +1,6 @@
 import type { DeskBooking } from '@/lib/api/desk'
 import { formatDuration, formatISTTime } from '@/lib/ist'
-import { paymentMethodLabel } from './labels'
+import { inr, paymentMethodLabel } from './labels'
 
 // Desk status rules, ported from the partner UX prototype (stLabel / stPill /
 // nextAct) and the M11 contract. Pure functions of a booking and "now" so the
@@ -148,9 +148,34 @@ export function needsEarlyCheckoutConfirm(b: B, now: Date | number): boolean {
   return b.status === 'checked_in' && timeLeftMs(b, now) > CHECKOUT_GRACE_MIN * MIN
 }
 
+const CLOSED = new Set(['cancelled', 'voided', 'no_show'])
+
+/**
+ * A refund the server recorded. After "Cancel and refund" the server keeps the
+ * payment status until the gateway confirms, so a refund amount alone means
+ * the refund has started.
+ */
+export function refundLine(b: DeskBooking): string | null {
+  const amount = b.refundAmountPaise ?? 0
+  if (b.paymentStatus === 'refunded') return amount > 0 ? `Refunded ${inr(amount)}` : 'Refunded'
+  if (amount > 0) return `Refund of ${inr(amount)} started`
+  return null
+}
+
 /** How the booking was paid, as shown in the bookings list. */
 export function paymentLine(b: DeskBooking): string {
   if (b.source === 'walk_in') return b.paymentMethod ? `${paymentMethodLabel(b.paymentMethod)} at desk` : 'Paid at desk'
-  if (b.paymentStatus === 'refunded') return 'Refunded'
-  return isPaid(b) ? 'Paid in app' : 'Unpaid'
+  const refund = refundLine(b)
+  if (refund) return refund
+  if (isPaid(b)) return 'Paid in app'
+  return CLOSED.has(b.status) ? 'Not paid' : 'Unpaid'
+}
+
+/** The longer payment line on the booking page. */
+export function paymentDetail(b: DeskBooking): string {
+  if (b.source === 'walk_in') return 'Paid at the desk'
+  const refund = refundLine(b)
+  if (refund) return refund
+  if (isPaid(b)) return 'Paid in app'
+  return CLOSED.has(b.status) ? 'Not paid' : 'Unpaid · auto-cancels unless paid in app'
 }
