@@ -34,7 +34,7 @@ env:
 jobs:
   playwright:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16-alpine
@@ -136,7 +136,8 @@ jobs:
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
 
-      - name: Run the browser tests
+      - name: Run the live browser tests (every role, desktop and phone)
+        id: live
         working-directory: portal
         env:
           CI: 'true'
@@ -144,7 +145,17 @@ jobs:
           API_PROXY_TARGET: http://localhost:4000
           LIVE_SERVER_LOG: ${{ runner.temp }}/server.log
           PW_SCREENSHOT: 'on'
-        run: npx playwright test --reporter=list,html
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/live
+        run: npx playwright test --project=live --project=live-phone --retries=1 --reporter=line,html --output=test-results/live
+
+      - name: Run the mocked browser tests (admin, support, super admin, owner pages)
+        if: always()
+        working-directory: portal
+        env:
+          CI: 'true'
+          PW_SCREENSHOT: 'on'
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/mocked
+        run: npx playwright test --project=chromium --retries=0 --max-failures=20 --reporter=line,html --output=test-results/mocked
 
       - name: Upload the report and screenshots
         if: always()
