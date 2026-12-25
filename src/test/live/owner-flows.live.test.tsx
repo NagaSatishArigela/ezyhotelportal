@@ -130,10 +130,22 @@ describe('owner flows (live)', () => {
     switchProperty(st.mainPropertyId)
   })
 
-  it('availability: mark a dorm bed out of order, then back', async () => {
+  it('availability: mark dorm beds out of order, then back', async () => {
+    const dorm = st.roomTypes.dorm
+    const oo = async () => (await rooms()).find((r) => r.id === dorm) as Room & { outOfOrderCount: number; outOfOrderReason: string | null }
     const v = await visit('/owner/availability')
-    expect(failures).toEqual([])
-    expect(mainText()).toMatch(/Dorm/)
+    for (const [count, reason] of [['2', 'AC repair'], ['0', '']] as const) {
+      await user.click(screen.getByRole('button', { name: 'Out of order: Dorm bed' }))
+      const d = within(screen.getByRole('dialog'))
+      const n = d.getByLabelText(/How many rooms are out of order/)
+      await user.clear(n)
+      await user.type(n, count)
+      if (reason) await user.type(d.getByLabelText('Reason'), reason)
+      await user.click(d.getByRole('button', { name: 'Save' }))
+      await waitForNetwork()
+      expect(failures).toEqual([])
+      expect((await oo()).outOfOrderCount).toBe(Number(count))
+    }
     v.view.unmount()
   })
 })

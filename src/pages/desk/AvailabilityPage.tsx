@@ -11,7 +11,7 @@ import { deskApi, deskKeys, type TimelineRoomType } from '@/lib/api/desk'
 import { apiErrorMessage } from '@/lib/api-error'
 import { hoursOptionLabel, inr, roomTypeLabel } from '@/lib/desk/labels'
 import { BAR_CLASS, BAR_LABEL, barLook, defaultAvailabilityDate, placeBars, type BarLook } from '@/lib/desk/timeline'
-import { addDays, formatISTDay, formatISTTime, istDateString, istToISO } from '@/lib/ist'
+import { addDays, formatISTDay, formatISTTime, formatISTTimeSmart, istDateString, istToISO } from '@/lib/ist'
 import { cn } from '@/lib/utils'
 
 const HOUR = 3_600_000
@@ -210,7 +210,7 @@ function TimelineRow({ rt, from, to, now, nowPct, onOutOfOrder }: {
           {rt.count} rooms{rt.outOfOrder ? ` · ${rt.outOfOrder} out of order` : ''}{rt.paused ? ' · not selling' : ''}
         </span>
         {rt.outOfOrder > 0 && rt.outOfOrderReason && <span className="text-xs text-warning-800">{rt.outOfOrderReason}</span>}
-        <button type="button" onClick={onOutOfOrder} className="mt-0.5 self-start text-xs font-semibold text-primary-800 underline">
+        <button type="button" onClick={onOutOfOrder} aria-label={`Out of order: ${name}`} className="mt-0.5 self-start text-xs font-semibold text-primary-800 underline">
           Out of order…
         </button>
       </div>
@@ -242,7 +242,7 @@ function TimelineRow({ rt, from, to, now, nowPct, onOutOfOrder }: {
                 <Link
                   to="/owner/bookings/$bookingId"
                   params={{ bookingId: b.id }}
-                  aria-label={`${b.guestName ?? 'Guest'}, ${name}${b.roomNumber ? ` room ${b.roomNumber}` : ''}, ${formatISTTime(b.start)} to ${formatISTTime(b.end)}, ${BAR_LABEL[look].toLowerCase()}`}
+                  aria-label={`${b.guestName ?? 'Guest'}, ${name}${b.roomNumber ? ` room ${b.roomNumber}` : ''}, ${formatISTTime(b.start)} to ${formatISTTimeSmart(b.end, b.start)}, ${BAR_LABEL[look].toLowerCase()}`}
                   className={cn('flex h-8 min-w-0 items-center overflow-hidden text-ellipsis whitespace-nowrap rounded-full px-2.5 text-xs font-semibold', BAR_CLASS[look])}
                   style={{ width: `${(widthPct / (widthPct + bufferPct || 1)) * 100}%` }}
                 >
