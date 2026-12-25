@@ -63,8 +63,8 @@ export const ownerHandlers = [
   }),
 
   // ── Rooms ──────────────────────────────────────────────────────────────────
-  http.get('/api/owner/properties/:pid/rooms', () => HttpResponse.json(ownerRoomsFixture)),
-  http.patch('/api/owner/properties/:pid/rooms/:roomId', async ({ params, request }) => {
+  http.get('/api/properties/:pid/rooms', () => HttpResponse.json(ownerRoomsFixture)),
+  http.patch('/api/properties/:pid/rooms/:roomId', async ({ params, request }) => {
     const body = await request.json() as { count?: number }
     const room = ownerRoomsFixture.find((r) => r.id === params.roomId) ?? ownerRoomsFixture[0]
     if (typeof body.count === 'number' && body.count < 2) {
@@ -86,8 +86,8 @@ export const ownerHandlers = [
   }),
 
   // ── Settings ───────────────────────────────────────────────────────────────
-  http.get('/api/owner/properties/:pid/settings', () => HttpResponse.json(ownerSettingsFixture)),
-  http.patch('/api/owner/properties/:pid/settings', async ({ request }) => {
+  http.get('/api/properties/:pid/settings', () => HttpResponse.json(ownerSettingsFixture)),
+  http.patch('/api/properties/:pid/settings', async ({ request }) => {
     const body = await request.json() as Record<string, unknown>
     return HttpResponse.json({ ...ownerSettingsFixture, ...body })
   }),

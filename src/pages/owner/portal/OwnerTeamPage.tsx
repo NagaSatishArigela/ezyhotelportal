@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useActiveProperty } from '@/hooks/useActiveProperty'
 import { useAuth } from '@/hooks/useAuth'
 import { ownerTeamApi, type TeamInvite, type TeamMember } from '@/lib/api/ownerTeam'
-import { apiErrorMessage } from '@/lib/api/ownerPath'
+import { apiErrorMessage } from '@/lib/api-error'
 import { fmtDateIST } from '@/lib/ist'
 import { ErrorBlock, LoadingBlock, NoPropertyNotice, OwnerOnlyNotice, PageHeader, Panel, StatusChip } from './owner-ui'
 

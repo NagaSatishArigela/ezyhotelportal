@@ -16,7 +16,7 @@ describe('Owner settings', () => {
   it('sends the new M11 fields when saved', async () => {
     let sent: Record<string, unknown> | null = null
     server.use(
-      http.patch('/api/owner/properties/:pid/settings', async ({ request }) => {
+      http.patch('/api/properties/:pid/settings', async ({ request }) => {
         sent = await request.json() as Record<string, unknown>
         return HttpResponse.json({ ...ownerSettingsFixture, ...sent })
       }),
@@ -66,7 +66,7 @@ describe('Owner settings', () => {
 
   it('blocks a check-in window that ends before it starts', async () => {
     let calls = 0
-    server.use(http.patch('/api/owner/properties/:pid/settings', () => { calls += 1; return HttpResponse.json(ownerSettingsFixture) }))
+    server.use(http.patch('/api/properties/:pid/settings', () => { calls += 1; return HttpResponse.json(ownerSettingsFixture) }))
     const user = userEvent.setup()
     renderWithQuery(<OwnerSettingsPage />)
 

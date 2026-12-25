@@ -15,7 +15,7 @@ import {
   type ServerTokens,
   type ServerUser,
 } from '@/lib/api/ownerTeam'
-import { apiErrorMessage } from '@/lib/api/ownerPath'
+import { apiErrorMessage } from '@/lib/api-error'
 import type { OnboardingStatus, PartnerProperty, Role, User } from '@/types'
 
 const codeField = z.string().transform(normaliseInviteCode).pipe(z.string().regex(/^[A-Z0-9]{8}$/, 'The invite code has 8 letters and numbers'))

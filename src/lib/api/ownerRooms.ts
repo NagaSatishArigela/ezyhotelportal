@@ -1,4 +1,5 @@
-import { ownerPropertyRequest, apiErrorBody, apiStatus } from './ownerPath'
+import { api } from '../api'
+import { apiErrorBody, apiErrorStatus } from '@/lib/api-error'
 
 /** Room types are fixed (AC, Non-AC, Suite, Dorm) and unique per property. */
 export type OwnerRoomType = 'ac' | 'nonac' | 'dorm' | 'suite'
@@ -33,7 +34,7 @@ export interface RoomCountClash {
 
 /** The clash list from a 409 on PATCH rooms/:roomId; null for any other error. */
 export function roomCountClashes(err: unknown): { message: string; clashes: RoomCountClash[] } | null {
-  if (apiStatus(err) !== 409) return null
+  if (apiErrorStatus(err) !== 409) return null
   const body = apiErrorBody(err)
   const raw = body?.clashes
   if (!Array.isArray(raw)) return null
@@ -48,15 +49,16 @@ export function roomCountClashes(err: unknown): { message: string; clashes: Room
 }
 
 export const ownerRoomsApi = {
+  /** GET /properties/:id/rooms {O}. */
   list(propertyId: string): Promise<OwnerRoom[]> {
-    return ownerPropertyRequest<OwnerRoom[]>('get', propertyId, 'rooms').then((r) => r.data)
+    return api.get<OwnerRoom[]>(`/properties/${propertyId}/rooms`).then((r) => r.data)
   },
-  /** PATCH rooms/:roomId {O}. 409 `{ message, clashes }` when the count drops below future bookings. */
+  /** PATCH /properties/:id/rooms/:roomId {O}. 409 `{ message, clashes }` when the count drops below future bookings. */
   update(propertyId: string, roomId: string, body: UpdateOwnerRoom): Promise<OwnerRoom> {
-    return ownerPropertyRequest<OwnerRoom>('patch', propertyId, `rooms/${roomId}`, body).then((r) => r.data)
+    return api.patch<OwnerRoom>(`/properties/${propertyId}/rooms/${roomId}`, body).then((r) => r.data)
   },
-  /** PATCH rooms/:roomId/pause {O} — stop or resume selling this room type. */
+  /** PATCH /owner/properties/:id/rooms/:roomId/pause {O} — stop or resume selling this room type (desk rooms controller). */
   setPaused(propertyId: string, roomId: string, paused: boolean): Promise<OwnerRoom> {
-    return ownerPropertyRequest<OwnerRoom>('patch', propertyId, `rooms/${roomId}/pause`, { paused }).then((r) => r.data)
+    return api.patch<OwnerRoom>(`/owner/properties/${propertyId}/rooms/${roomId}/pause`, { paused }).then((r) => r.data)
   },
 }

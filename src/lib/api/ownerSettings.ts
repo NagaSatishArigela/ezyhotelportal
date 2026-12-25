@@ -1,9 +1,9 @@
-import { ownerPropertyRequest } from './ownerPath'
+import { api } from '../api'
 
 export type CleaningBufferMinutes = 15 | 30 | 45 | 60
 export type MinBookingHours = 1 | 2 | 3
 
-/** GET/PATCH owner/properties/:id/settings {O} (M11 contract). Times are HH:MM, IST. */
+/** GET/PATCH /properties/:id/settings {O}. Times are HH:MM, IST. */
 export interface OwnerSettings {
   defaultCheckinTime: string | null
   defaultCheckoutTime: string | null
@@ -48,9 +48,9 @@ export interface UpdateOwnerSettings {
 
 export const ownerSettingsApi = {
   get(propertyId: string): Promise<OwnerSettings> {
-    return ownerPropertyRequest<OwnerSettings>('get', propertyId, 'settings').then((r) => r.data)
+    return api.get<OwnerSettings>(`/properties/${propertyId}/settings`).then((r) => r.data)
   },
   update(propertyId: string, body: UpdateOwnerSettings): Promise<OwnerSettings> {
-    return ownerPropertyRequest<OwnerSettings>('patch', propertyId, 'settings', body).then((r) => r.data)
+    return api.patch<OwnerSettings>(`/properties/${propertyId}/settings`, body).then((r) => r.data)
   },
 }

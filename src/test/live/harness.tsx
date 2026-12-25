@@ -58,11 +58,7 @@ api.interceptors.response.use(
     pending--
     const url = e.config?.url ?? '?'
     const status = e.response?.status ?? e.code ?? 'network'
-    // ownerPropertyRequest tries /owner/properties/:id/... then falls back on 404.
-    const expectedFallback = status === 404 && /^\/owner\/properties\/[^/]+\/(settings|rooms)/.test(url)
-    if (!expectedFallback) {
-      failures.push({ method: (e.config?.method ?? '?').toUpperCase(), url, status, body: JSON.stringify(e.response?.data ?? '').slice(0, 300) })
-    }
+    failures.push({ method: (e.config?.method ?? '?').toUpperCase(), url, status, body: JSON.stringify(e.response?.data ?? '').slice(0, 300) })
     return Promise.reject(e)
   },
 )

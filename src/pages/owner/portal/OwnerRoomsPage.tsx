@@ -8,7 +8,7 @@ import { CappedPricePreview } from '@/components/owner/CappedPricePreview'
 import { useActiveProperty } from '@/hooks/useActiveProperty'
 import { ownerRoomsApi, roomCountClashes, type OwnerRoom, type RoomCountClash } from '@/lib/api/ownerRooms'
 import { ownerSettingsApi } from '@/lib/api/ownerSettings'
-import { apiErrorMessage } from '@/lib/api/ownerPath'
+import { apiErrorMessage } from '@/lib/api-error'
 import {
   ROOM_TYPE_ORDER,
   checkRoomRates,

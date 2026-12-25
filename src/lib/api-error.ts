@@ -51,3 +51,17 @@ export function apiErrorCode(err: unknown): string | null {
 export function apiErrorStatus(err: unknown): number | null {
   return isAxiosError(err) ? err.response?.status ?? null : null
 }
+
+/**
+ * The server's error filter sends `{ success: false, statusCode, error }`
+ * where `error` is a string or the exception's body (`{ message, ... }`).
+ * Returns that body as an object (or null) so callers can read extra fields
+ * such as `clashes`.
+ */
+export function apiErrorBody(err: unknown): Record<string, unknown> | null {
+  const b = body(err) as Record<string, unknown> | null
+  if (!b) return null
+  const inner = b.error
+  if (inner && typeof inner === 'object') return inner as Record<string, unknown>
+  return b
+}
