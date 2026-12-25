@@ -16,10 +16,15 @@ const diwaliRule = {
 describe('Festival prices panel', () => {
   it('lists ready-made festivals and switches one on', async () => {
     let put: string | null = null
-    server.use(http.put('/api/owner/properties/:pid/price-rules/presets/:key', ({ params }) => {
-      put = params.key as string
-      return HttpResponse.json(diwaliRule)
-    }))
+    server.use(
+      http.put('/api/owner/properties/:pid/price-rules/presets/:key', ({ params }) => {
+        put = params.key as string
+        return HttpResponse.json(diwaliRule)
+      }),
+      http.get('/api/owner/properties/:pid/price-rules', () => HttpResponse.json(put
+        ? { ...festivalPricesFixture, rules: [diwaliRule], presets: festivalPricesFixture.presets.map((p) => p.key === put ? { ...p, enabled: true, ruleId: 'rule-1' } : p) }
+        : festivalPricesFixture)),
+    )
     const user = userEvent.setup()
     renderWithQuery(<FestivalPricesPanel propertyId="prop-1" />)
 
@@ -27,7 +32,11 @@ describe('Festival prices panel', () => {
     expect(screen.getByText('Oct 27 to 31, 2027')).toBeInTheDocument()
     expect(screen.getByText(/None yet/)).toBeInTheDocument()
     await user.click(diwali)
+    // The tick holds while it saves, and the new rule appears once saved.
+    expect(diwali).toBeChecked()
     await waitFor(() => expect(put).toBe('diwali-2027'))
+    expect(await screen.findByRole('listitem', { name: 'Diwali 2027' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /Diwali 2027/ })).toBeChecked()
   })
 
   it('shows each rule with normal and festival prices', async () => {

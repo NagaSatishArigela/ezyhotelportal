@@ -195,6 +195,8 @@ export function FestivalPricesPanel({ propertyId, readOnly = false }: { property
   const key = useMemo(() => ['festival-prices', propertyId], [propertyId])
   const [editing, setEditingState] = useState<Editing>(null)
   const [serverError, setServerError] = useState<string | null>(null)
+  // The owner's tick shows at once while it saves, instead of jumping back until the list reloads.
+  const [presetPending, setPresetPending] = useState<Record<string, boolean>>({})
   const setEditing = (e: Editing) => { setServerError(null); setEditingState(e) }
   const { data, isLoading, isError } = useQuery({ queryKey: key, queryFn: () => festivalPricesApi.list(propertyId) })
 
@@ -221,8 +223,18 @@ export function FestivalPricesPanel({ propertyId, readOnly = false }: { property
       if (on) await festivalPricesApi.enablePreset(propertyId, k)
       else await festivalPricesApi.disablePreset(propertyId, k)
     },
-    onSuccess: (_r, vars) => done(vars.on ? 'Festival switched on' : 'Festival switched off'),
+    onMutate: (vars) => setPresetPending((s) => ({ ...s, [vars.key]: vars.on })),
+    onSuccess: async (_r, vars) => {
+      toast.success(vars.on ? 'Festival switched on' : 'Festival switched off')
+      setEditing(null)
+      await qc.invalidateQueries({ queryKey: key })
+    },
     onError: fail,
+    onSettled: (_r, _e, vars) => setPresetPending((s) => {
+      const next = { ...s }
+      delete next[vars.key]
+      return next
+    }),
   })
   const busy = create.isPending || update.isPending || remove.isPending || preset.isPending
 
@@ -250,7 +262,7 @@ export function FestivalPricesPanel({ propertyId, readOnly = false }: { property
                           id={`${uid}-preset-${p.key}`}
                           type="checkbox"
                           className="mt-0.5 h-[20px] w-[20px] shrink-0 accent-[#C74800]"
-                          checked={p.enabled}
+                          checked={presetPending[p.key] ?? p.enabled}
                           disabled={readOnly || busy}
                           onChange={(e) => preset.mutate({ key: p.key, on: e.target.checked })}
                         />
