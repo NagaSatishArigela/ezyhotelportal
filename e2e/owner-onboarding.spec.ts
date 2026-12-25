@@ -10,7 +10,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test'
-import { mockDemoLogin } from './support/mock-session'
+import { goInApp } from './support/mock-session'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -56,6 +56,11 @@ async function setupApiMocks(page: Page) {
     await route.fulfill({ json: { id: null, status: null, draftStep: null } })
   })
 
+  // A new owner has no property yet, so the portal sends them to the wizard.
+  await page.route('**/api/me/properties', async (route) => {
+    await route.fulfill({ json: [] })
+  })
+
   await page.route('**/api/properties/draft', async (route) => {
     if (route.request().method() !== 'POST') { await route.continue(); return }
     await route.fulfill({ json: { propertyId: DRAFT_ID } })
@@ -84,7 +89,6 @@ async function setupApiMocks(page: Page) {
 }
 
 async function loginAsOwner(page: Page) {
-  await mockDemoLogin(page)
   await page.goto('/login')
   await page.getByTestId('email-input').fill('owner@demo.com')
   await page.getByTestId('password-input').fill('demo1234')
@@ -92,40 +96,8 @@ async function loginAsOwner(page: Page) {
   await expect(page).toHaveURL('/owner/onboarding/step1', { timeout: 8000 })
 }
 
-/**
- * Inject the auth token directly into sessionStorage so that after any
- * page.goto() / page.reload() (which causes a full page reload), Zustand
- * rehydrates WITH the token. Without this, auth.store.ts strips the token
- * before writing to sessionStorage (XSS protection), and requireAuth()
- * redirects every direct-navigation test to /login.
- *
- * Call AFTER loginAsOwner() (so the user object is already in sessionStorage)
- * and BEFORE any page.goto('/owner/onboarding/stepN') or page.reload().
- */
-async function restoreAuth(page: Page) {
-  await page.evaluate(({ jwt }) => {
-    const raw = window.sessionStorage.getItem('stayflex-auth')
-    const current: { state: Record<string, unknown>; version: number } =
-      raw ? JSON.parse(raw) : { state: {}, version: 0 }
-    current.state = {
-      ...current.state,
-      isAuthenticated: true,
-      token: jwt,
-      refreshToken: jwt,
-      rememberMe: false,
-      user: current.state.user ?? {
-        id: 'user-001',
-        name: 'Ravi Nair',
-        email: 'owner@demo.com',
-        phone: '9876543210',
-        role: 'owner',
-        avatarInitials: 'RN',
-        onboardingStatus: 'in_progress',
-      },
-    }
-    window.sessionStorage.setItem('stayflex-auth', JSON.stringify(current))
-  }, { jwt: MOCK_JWT })
-}
+// Tokens live in memory only, so a full page load signs the owner out. Tests
+// move between wizard steps with goInApp(), which keeps the running app.
 
 async function uploadDoc(page: Page, ariaLabel: string, docName: string) {
   await page.locator(`input[type="file"][aria-label="${ariaLabel}"]`).setInputFiles(mockPdf(docName))
@@ -289,9 +261,11 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await page.getByPlaceholder('As on government ID').fill('Persistent Owner')
     await expect(page.getByText(/Saved/)).toBeVisible({ timeout: 5000 })
 
-    await restoreAuth(page)
+    // A reload signs the owner out (tokens are memory-only); the wizard data is
+    // kept in localStorage and comes back after signing in again.
     await page.reload()
-    await expect(page).toHaveURL('/owner/onboarding/step1', { timeout: 6000 })
+    await expect(page).toHaveURL(/\/login/, { timeout: 6000 })
+    await loginAsOwner(page)
     await expect(page.getByPlaceholder('As on government ID')).toHaveValue('Persistent Owner')
   })
 
@@ -348,8 +322,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
 
   test('IFSC blur auto-fills bank name and branch in bank name input', async ({ page }) => {
     await loginAsOwner(page)
-    await restoreAuth(page)
-    await page.goto('/owner/onboarding/step6')
+    await goInApp(page, '/owner/onboarding/step6')
     await expectStepHeading(page, 'Bank & payouts')
 
     await page.getByPlaceholder('HDFC0001234').fill('SBIN0001234')
@@ -362,8 +335,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
 
   test('penny drop shows Verified badge after 2-second mock confirmation', async ({ page }) => {
     await loginAsOwner(page)
-    await restoreAuth(page)
-    await page.goto('/owner/onboarding/step6')
+    await goInApp(page, '/owner/onboarding/step6')
     await expectStepHeading(page, 'Bank & payouts')
 
     await page.getByPlaceholder('HDFC0001234').fill('HDFC0001234')
@@ -377,8 +349,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
 
   test('step 4 with "both" policy shows Hourly rate and Full-day rate fields', async ({ page }) => {
     await loginAsOwner(page)
-    await restoreAuth(page)
-    await page.goto('/owner/onboarding/step4')
+    await goInApp(page, '/owner/onboarding/step4')
     await expectStepHeading(page, 'Rooms & pricing')
 
     await page.getByText(/8 rooms · King bed/).click()
@@ -405,27 +376,24 @@ test.describe('Negative Paths — Validation & Error States', () => {
 
   test.beforeEach(async ({ page }) => {
     await loginAsOwner(page)
-    // Inject token into sessionStorage so subsequent page.goto() calls survive the
-    // full-page reload without losing auth (auth.store.ts strips token from storage)
-    await restoreAuth(page)
   })
 
   // ── Step 2: amenity count badge ───────────────────────────────────────────
 
   test('Step 2: no amenities selected shows amber "0 selected (min 3)" badge', async ({ page }) => {
-    await page.goto('/owner/onboarding/step2')
+    await goInApp(page, '/owner/onboarding/step2')
     await expect(page.getByText('0 selected (min 3)')).toBeVisible()
   })
 
   test('Step 2: 2 selected amenities shows amber badge with (min 3) text', async ({ page }) => {
-    await page.goto('/owner/onboarding/step2')
+    await goInApp(page, '/owner/onboarding/step2')
     await page.getByRole('button', { name: 'WiFi' }).click()
     await page.getByRole('button', { name: 'Air conditioning' }).click()
     await expect(page.getByText('2 selected (min 3)')).toBeVisible()
   })
 
   test('Step 2: 3rd amenity turns badge green with ✓ checkmark', async ({ page }) => {
-    await page.goto('/owner/onboarding/step2')
+    await goInApp(page, '/owner/onboarding/step2')
     await page.getByRole('button', { name: 'WiFi' }).click()
     await page.getByRole('button', { name: 'Air conditioning' }).click()
     await page.getByRole('button', { name: 'Parking' }).click()
@@ -433,7 +401,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   })
 
   test('Step 2: deselecting an amenity decrements the count', async ({ page }) => {
-    await page.goto('/owner/onboarding/step2')
+    await goInApp(page, '/owner/onboarding/step2')
     await page.getByRole('button', { name: 'WiFi' }).click()
     await expect(page.getByText('1 selected (min 3)')).toBeVisible()
     await page.getByRole('button', { name: 'WiFi' }).click()
@@ -441,7 +409,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   })
 
   test('Step 2: pincode blur auto-fills city and state', async ({ page }) => {
-    await page.goto('/owner/onboarding/step2')
+    await goInApp(page, '/owner/onboarding/step2')
     await page.getByPlaceholder('6 digits').fill('400001')
     await page.getByPlaceholder('6 digits').blur()
     await expect(page.getByPlaceholder('Auto-filled').first()).toHaveValue('Mumbai', { timeout: 3000 })
@@ -451,12 +419,12 @@ test.describe('Negative Paths — Validation & Error States', () => {
   // ── Step 3: photo gallery ─────────────────────────────────────────────────
 
   test('Step 3: gallery starts at 0 / 4 required', async ({ page }) => {
-    await page.goto('/owner/onboarding/step3')
+    await goInApp(page, '/owner/onboarding/step3')
     await expect(page.getByText('0 / 4 required')).toBeVisible()
   })
 
   test('Step 3: gallery badge increments with each photo click', async ({ page }) => {
-    await page.goto('/owner/onboarding/step3')
+    await goInApp(page, '/owner/onboarding/step3')
 
     await page.getByText('Drag photos here or click to upload').click()
     await expect(page.getByText('1 / 4 required')).toBeVisible()
@@ -466,13 +434,13 @@ test.describe('Negative Paths — Validation & Error States', () => {
   })
 
   test('Step 3: each upload click shows "Photo uploaded successfully" toast', async ({ page }) => {
-    await page.goto('/owner/onboarding/step3')
+    await goInApp(page, '/owner/onboarding/step3')
     await page.getByText('Drag photos here or click to upload').click()
     await expect(page.getByText('Photo uploaded successfully')).toBeVisible({ timeout: 2000 })
   })
 
   test('Step 3: 4 photos turns gallery badge green', async ({ page }) => {
-    await page.goto('/owner/onboarding/step3')
+    await goInApp(page, '/owner/onboarding/step3')
     for (let i = 0; i < 4; i++) {
       await page.getByText('Drag photos here or click to upload').click()
     }
@@ -482,7 +450,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   // ── Step 5: document uploader ─────────────────────────────────────────────
 
   test('Step 5: oversized file (>10MB) shows size error in uploader', async ({ page }) => {
-    await page.goto('/owner/onboarding/step5')
+    await goInApp(page, '/owner/onboarding/step5')
     await expectStepHeading(page, 'Documents & KYC')
 
     const oversized = Buffer.alloc(11 * 1024 * 1024, 0)
@@ -495,7 +463,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   })
 
   test('Step 5: valid document upload shows filename and success toast', async ({ page }) => {
-    await page.goto('/owner/onboarding/step5')
+    await goInApp(page, '/owner/onboarding/step5')
     await expectStepHeading(page, 'Documents & KYC')
 
     await page.locator('input[type="file"][aria-label="PAN card *"]').setInputFiles(mockPdf('my-pan'))
@@ -504,7 +472,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   })
 
   test('Step 5: clicking Remove file resets uploader to idle state', async ({ page }) => {
-    await page.goto('/owner/onboarding/step5')
+    await goInApp(page, '/owner/onboarding/step5')
     await expectStepHeading(page, 'Documents & KYC')
 
     await page.locator('input[type="file"][aria-label="PAN card *"]').setInputFiles(mockPdf('my-pan'))
@@ -520,7 +488,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   // ── Step 6: IFSC & bank ───────────────────────────────────────────────────
 
   test('Step 6: unknown IFSC (valid format, not in mock) shows "IFSC not found" error', async ({ page }) => {
-    await page.goto('/owner/onboarding/step6')
+    await goInApp(page, '/owner/onboarding/step6')
     await expectStepHeading(page, 'Bank & payouts')
 
     await page.getByPlaceholder('HDFC0001234').fill('UNKN0999999')
@@ -529,7 +497,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   })
 
   test('Step 6: IFSC failing format guard leaves bank name empty', async ({ page }) => {
-    await page.goto('/owner/onboarding/step6')
+    await goInApp(page, '/owner/onboarding/step6')
     await expectStepHeading(page, 'Bank & payouts')
 
     await page.getByPlaceholder('HDFC0001234').fill('INVALID')
@@ -538,7 +506,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   })
 
   test('Step 6: account number field is masked (type=password)', async ({ page }) => {
-    await page.goto('/owner/onboarding/step6')
+    await goInApp(page, '/owner/onboarding/step6')
     await expectStepHeading(page, 'Bank & payouts')
     // Find by type (guaranteed from source); verify name attribute
     const accountInput = page.locator('input[type="password"]')
@@ -549,7 +517,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   // ── Step 7: declaration & submission gate ─────────────────────────────────
 
   test('Step 7: content submit button is disabled when declaration is unchecked', async ({ page }) => {
-    await page.goto('/owner/onboarding/step7')
+    await goInApp(page, '/owner/onboarding/step7')
     await expectStepHeading(page, 'Review & submit')
 
     const contentSubmit = page.locator('button', { hasText: 'Submit for review' }).first()
@@ -557,7 +525,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   })
 
   test('Step 7: checking declaration enables the content submit button', async ({ page }) => {
-    await page.goto('/owner/onboarding/step7')
+    await goInApp(page, '/owner/onboarding/step7')
     await expectStepHeading(page, 'Review & submit')
 
     await page.getByRole('checkbox').check()
@@ -568,7 +536,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   })
 
   test('Step 7: submitting without draftId shows "No draft found" error toast', async ({ page }) => {
-    await page.goto('/owner/onboarding/step7')
+    await goInApp(page, '/owner/onboarding/step7')
     await expectStepHeading(page, 'Review & submit')
 
     await page.getByRole('checkbox').check()
@@ -577,7 +545,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   })
 
   test('Step 7: incomplete checklist shows "Not completed" and "↗ Click to complete"', async ({ page }) => {
-    await page.goto('/owner/onboarding/step7')
+    await goInApp(page, '/owner/onboarding/step7')
     await expectStepHeading(page, 'Review & submit')
 
     await expect(page.getByText('Not completed').first()).toBeVisible()
@@ -585,7 +553,7 @@ test.describe('Negative Paths — Validation & Error States', () => {
   })
 
   test('Step 7: WizardShell footer shows "Submit for review" label on last step', async ({ page }) => {
-    await page.goto('/owner/onboarding/step7')
+    await goInApp(page, '/owner/onboarding/step7')
     await expectStepHeading(page, 'Review & submit')
 
     const footerBtn = page.locator('button', { hasText: 'Submit for review' }).last()

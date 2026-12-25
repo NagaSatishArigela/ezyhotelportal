@@ -7,12 +7,17 @@ import { cn } from '@/lib/utils'
  * the brand orange (#C74800 actions / #F05A00 primary).
  */
 
+/**
+ * The partner shell's header already shows the page title as the page's one
+ * h1, so this renders only the subtitle and the page's buttons. `title` is
+ * kept for callers and used as the section's accessible name.
+ */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
+  if (!subtitle && !actions) return null
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div aria-label={title} role="group" className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="font-display text-2xl font-bold text-navy-900">{title}</h1>
-        {subtitle && <p className="mt-1 max-w-2xl text-sm text-navy-600">{subtitle}</p>}
+        {subtitle && <p className="max-w-2xl text-sm text-navy-600">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>

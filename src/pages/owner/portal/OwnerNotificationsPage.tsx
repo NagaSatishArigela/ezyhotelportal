@@ -134,9 +134,8 @@ export function OwnerNotificationsPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold text-navy-900">Notifications</h1>
           {data && data.unreadCount > 0 && (
-            <p className="mt-1 text-sm text-navy-500">
+            <p className="text-sm text-navy-500">
               {data.unreadCount} unread message{data.unreadCount !== 1 ? 's' : ''}
             </p>
           )}
