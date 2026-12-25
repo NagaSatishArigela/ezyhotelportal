@@ -16,7 +16,8 @@ import {
   type ServerUser,
 } from '@/lib/api/ownerTeam'
 import { apiErrorMessage } from '@/lib/api-error'
-import type { OnboardingStatus, PartnerProperty, Role, User } from '@/types'
+import { partnerLandingPath, portalRoleFor, resolvePartnerRole, withJoined } from '@/lib/partner-session'
+import type { OnboardingStatus, PartnerProperty, User } from '@/types'
 
 const codeField = z.string().transform(normaliseInviteCode).pipe(z.string().regex(/^[A-Z0-9]{8}$/, 'The invite code has 8 letters and numbers'))
 const phoneField = z.string().trim().regex(/^[6-9]\d{9}$/, 'Enter the 10-digit mobile number the owner invited')
@@ -43,13 +44,6 @@ type OtpForm = z.infer<typeof otpSchema>
 type DetailsForm = z.infer<typeof detailsSchema>
 type AcceptIn = z.input<typeof acceptSchema>
 type AcceptOut = z.output<typeof acceptSchema>
-
-function mapRole(globalRole: ServerUser['globalRole']): Role {
-  if (globalRole === 'SUPER_ADMIN') return 'super_admin'
-  if (globalRole === 'ADMIN') return 'admin'
-  if (globalRole === 'SUPPORT') return 'support'
-  return 'owner'
-}
 
 function onboardingFor(status: string | undefined): OnboardingStatus {
   switch (status) {
@@ -102,34 +96,35 @@ export function JoinTeamPage() {
   const detailsForm = useForm<DetailsForm>({ resolver: zodResolver(detailsSchema), defaultValues: { name: '', email: '', password: '', confirm: '' } })
   const acceptForm = useForm<AcceptIn, unknown, AcceptOut>({ resolver: zodResolver(acceptSchema), defaultValues: { code: '' } })
 
-  /** Load the user's properties, pick the one just joined, and open the portal. */
-  const finish = async (joinedPropertyId: string | undefined, token?: string): Promise<PartnerProperty | undefined> => {
+  /** Load the user's properties, pick the one just joined, and keep them in the store. */
+  const finish = async (accepted: PartnerProperty | null, token?: string): Promise<{ joined?: PartnerProperty; list: PartnerProperty[] }> => {
     let list: PartnerProperty[] = []
     try { list = await teamJoinApi.myProperties(token) } catch { /* the shell loads them again */ }
-    const joined = list.find((p) => p.id === joinedPropertyId)
+    list = withJoined(list, accepted)
+    const joined = list.find((p) => p.id === accepted?.id)
       ?? list.find((p) => p.role !== 'OWNER')
       ?? list[0]
     setProperties(list)
     if (joined) setActive(joined.id)
-    return joined
+    return { joined, list }
   }
 
-  const signIn = async (user: ServerUser, tokens: ServerTokens, joinedPropertyId?: string) => {
-    const joined = await finish(joinedPropertyId, tokens.accessToken)
+  const signIn = async (user: ServerUser, tokens: ServerTokens, accepted: PartnerProperty | null) => {
+    const { joined, list } = await finish(accepted, tokens.accessToken)
     const name = user.name ?? user.email.split('@')[0]
     const portalUser: User = {
       id: user.id,
       name,
       email: user.email,
       phone: user.phone,
-      role: mapRole(user.globalRole),
+      role: portalRoleFor(user.globalRole, list),
       avatarInitials: initials(name),
       onboardingStatus: onboardingFor(joined?.status),
       propertyId: joined?.id,
     }
     setAuth(portalUser, tokens.accessToken, false, tokens.refreshToken)
     toast.success(joined ? `You've joined ${joined.name}.` : 'You have joined the team.')
-    navigate({ to: '/owner/dashboard' })
+    navigate({ to: partnerLandingPath(portalUser) })
   }
 
   const run = async (fn: () => Promise<void>, fallback: string) => {
@@ -147,9 +142,21 @@ export function JoinTeamPage() {
           className="space-y-4"
           onSubmit={acceptForm.handleSubmit((v) => run(async () => {
             const res = await teamJoinApi.accept(v.code)
-            const joined = await finish(res.propertyId)
+            const { joined, list } = await finish(res.property)
+            const current = useAuthStore.getState().user
+            let landing: ReturnType<typeof partnerLandingPath> = '/owner/today'
+            if (current && (current.role === 'owner' || current.role === 'manager')) {
+              const next: User = {
+                ...current,
+                role: resolvePartnerRole(list),
+                propertyId: joined?.id ?? current.propertyId,
+                onboardingStatus: joined ? onboardingFor(joined.status) : current.onboardingStatus,
+              }
+              useAuthStore.setState({ user: next })
+              landing = partnerLandingPath(next)
+            }
             toast.success(joined ? `You've joined ${joined.name}.` : 'You have joined the team.')
-            navigate({ to: '/owner/dashboard' })
+            navigate({ to: landing })
           }, 'That code did not work. Check it with the owner.'))}
         >
           <Field id="join-code" label="Invite code" error={acceptForm.formState.errors.code?.message}>
@@ -206,7 +213,7 @@ export function JoinTeamPage() {
             }
             // Existing account: attach the invite, then sign in.
             const accepted = await teamJoinApi.accept(code, res.tokens.accessToken)
-            await signIn(res.user, res.tokens, accepted.propertyId)
+            await signIn(res.user, res.tokens, accepted.property)
           }, 'That SMS code did not work. Check it and try again.'))}
         >
           <Field id="join-otp" label="SMS code" error={otpForm.formState.errors.otp?.message}>
@@ -226,7 +233,7 @@ export function JoinTeamPage() {
           className="space-y-4"
           onSubmit={detailsForm.handleSubmit((v) => run(async () => {
             const res = await teamJoinApi.register({ code, verificationToken, name: v.name, email: v.email, password: v.password })
-            await signIn(res.user, res.tokens)
+            await signIn(res.user, res.tokens, null)
           }, 'We could not create your login. Check the details and try again.'))}
         >
           <Field id="join-name" label="Your name" error={detailsForm.formState.errors.name?.message}>

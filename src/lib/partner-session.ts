@@ -12,6 +12,20 @@ export function resolvePartnerRole(list: PartnerProperty[]): Extract<Role, 'owne
   return list.some((p) => p.role === 'OWNER') ? 'owner' : 'manager'
 }
 
+/** Portal role: staff roles from the account, otherwise owner or manager from the property roles. */
+export function portalRoleFor(globalRole: 'USER' | 'ADMIN' | 'SUPER_ADMIN' | 'SUPPORT', properties: PartnerProperty[]): Role {
+  if (globalRole === 'SUPER_ADMIN') return 'super_admin'
+  if (globalRole === 'ADMIN') return 'admin'
+  if (globalRole === 'SUPPORT') return 'support'
+  return resolvePartnerRole(properties)
+}
+
+/** The joined property first: from the list when it loaded, else as the accept call returned it. */
+export function withJoined(list: PartnerProperty[], joined: PartnerProperty | null): PartnerProperty[] {
+  if (!joined || list.some((p) => p.id === joined.id)) return list
+  return [...list, joined]
+}
+
 /** The property to open after sign-in: the remembered one when still valid, else the first live one. */
 export function pickActiveProperty(list: PartnerProperty[], preferredId: string | null): PartnerProperty | null {
   return list.find((p) => p.id === preferredId) ?? pickDefaultProperty(list)

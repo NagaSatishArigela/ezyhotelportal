@@ -67,3 +67,23 @@ describe('partner nav groups', () => {
     expect(owner[3].items.map((i) => i.label)).toEqual(['All properties', 'Analytics', 'Payouts', 'Team', 'Settings'])
   })
 })
+
+describe('joining a team', () => {
+  it('a new account that only joined as manager gets the manager portal and lands on Today', async () => {
+    const { portalRoleFor, partnerLandingPath, withJoined } = await import('@/lib/partner-session')
+    const list = withJoined([], prop('p9', 'MANAGER'))
+    expect(list.map((p) => p.id)).toEqual(['p9'])
+    const role = portalRoleFor('USER', list)
+    expect(role).toBe('manager')
+    expect(partnerLandingPath({ role, onboardingStatus: 'in_progress' })).toBe('/owner/today')
+  })
+
+  it('an owner who joins another hotel stays an owner; staff accounts keep their role', async () => {
+    const { portalRoleFor, withJoined } = await import('@/lib/partner-session')
+    const list = withJoined([prop('p1', 'OWNER')], prop('p9', 'STAFF'))
+    expect(list).toHaveLength(2)
+    expect(withJoined(list, prop('p9', 'STAFF'))).toHaveLength(2)
+    expect(portalRoleFor('USER', list)).toBe('owner')
+    expect(portalRoleFor('ADMIN', list)).toBe('admin')
+  })
+})

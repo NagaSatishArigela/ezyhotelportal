@@ -69,7 +69,7 @@ export function OwnerPropertiesPage() {
     setActive(p.id)
     // The portal's approval gate and the status page read the active property's state.
     updateOnboardingStatus(v.onboarding, v.target === 'onboarding' ? 1 : undefined)
-    if (v.target === 'dashboard') return navigate({ to: '/owner/dashboard' })
+    if (v.target === 'dashboard') return navigate({ to: '/owner/today' })
     // The setup wizard and status page work on the onboarding store's draft.
     if (user && p.role === 'OWNER') useOnboardingStore.getState().bindOwner(user.id, p.id)
     if (v.target === 'onboarding') return navigate({ to: '/owner/onboarding/step1' })

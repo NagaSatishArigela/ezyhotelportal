@@ -319,7 +319,7 @@ export function OwnerStatusPage() {
         <Button
           className="w-full"
           size="lg"
-          onClick={() => navigate({ to: '/owner/dashboard' })}
+          onClick={() => navigate({ to: '/owner/today' })}
         >
           <LayoutDashboard size={18} className="mr-2" />
           Go to your dashboard

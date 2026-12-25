@@ -91,6 +91,17 @@ export interface MePropertyRow {
   isActive?: boolean
 }
 
+function toPartnerProperty(p: MePropertyRow): PartnerProperty {
+  return {
+    id: p.id,
+    name: p.name,
+    city: p.city ?? null,
+    status: p.status,
+    role: p.role,
+    submissionRef: p.submissionRef ?? null,
+  }
+}
+
 export const teamJoinApi = {
   sendOtp(phone: string): Promise<void> {
     return api.post('/auth/send-otp', { phone }).then(() => undefined)
@@ -106,26 +117,19 @@ export const teamJoinApi = {
    * Attach the invite's role to the logged-in user (their phone must match).
    * `token` is passed when the session isn't in the auth store yet.
    */
-  accept(code: string, token?: string): Promise<{ propertyId?: string; role?: TeamMemberRole }> {
+  accept(code: string, token?: string): Promise<{ property: PartnerProperty | null }> {
     return api
-      .post<{ propertyId?: string; role?: TeamMemberRole }>(
+      .post<{ property?: MePropertyRow | null }>(
         '/team/invites/accept',
         { code },
         token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
       )
-      .then((r) => r.data ?? {})
+      .then((r) => ({ property: r.data?.property ? toPartnerProperty(r.data.property) : null }))
   },
   myProperties(token?: string): Promise<PartnerProperty[]> {
     return api
       .get<MePropertyRow[]>('/me/properties', token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
-      .then((r) => (Array.isArray(r.data) ? r.data : []).map((p) => ({
-        id: p.id,
-        name: p.name,
-        city: p.city ?? null,
-        status: p.status,
-        role: p.role,
-        submissionRef: p.submissionRef ?? null,
-      })))
+      .then((r) => (Array.isArray(r.data) ? r.data : []).map(toPartnerProperty))
   },
 }
 
