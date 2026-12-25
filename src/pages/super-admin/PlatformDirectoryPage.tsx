@@ -10,6 +10,7 @@ import { useAuthStore } from '@/store/auth.store'
 import { HotelTeamPage } from '@/pages/owner/HotelTeamPage'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { HotelCommissionEditor } from './HotelCommissionEditor'
 interface PlatformUser {
   id: string
   name: string | null
@@ -26,6 +27,8 @@ interface PlatformHotel {
   status: string
   ownerId: string
   owner?: { name: string | null; email: string }
+  /** The hotel's own commission rate; null = the platform rate. */
+  commissionPct?: number | null
 }
 const userSchema = z.object({
   globalRole: z.enum(['USER', 'ADMIN', 'SUPPORT', 'SUPER_ADMIN']),
@@ -93,6 +96,7 @@ export function PlatformDirectoryPage({ kind }: { kind: 'users' | 'properties' }
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<PlatformUser | null>(null)
   const [hotel, setHotel] = useState<PlatformHotel | null>(null)
+  const [rateFor, setRateFor] = useState<PlatformHotel | null>(null)
   const qc = useQueryClient()
   const { data, isLoading, isError } = useQuery({
     queryKey: ['platform-directory', kind, q, page],
@@ -132,6 +136,7 @@ export function PlatformDirectoryPage({ kind }: { kind: 'users' | 'properties' }
       {isLoading && <p>Loading...</p>}
       {isError && <p role="alert">Unable to load directory.</p>}
       {editing && <UserEditor key={editing.id} user={editing} close={() => setEditing(null)} />}
+      {rateFor && <HotelCommissionEditor key={rateFor.id} hotel={rateFor} close={() => setRateFor(null)} />}
       {hotel && (
         <section className="border p-4">
           <h2>{hotel.name}</h2>
@@ -148,6 +153,7 @@ export function PlatformDirectoryPage({ kind }: { kind: 'users' | 'properties' }
               <th>{kind === 'users' ? 'User' : 'Hotel'}</th>
               <th>{kind === 'users' ? 'Platform / hotel roles' : 'Owner'}</th>
               <th>Status</th>
+              {kind === 'properties' && <th>Commission</th>}
               <th>Actions</th>
             </tr>
           </thead>
@@ -193,7 +199,11 @@ export function PlatformDirectoryPage({ kind }: { kind: 'users' | 'properties' }
                   </td>
                   <td>{h.owner?.name ?? h.owner?.email ?? h.ownerId}</td>
                   <td>{h.status}</td>
+                  <td>{h.commissionPct == null ? 'Platform rate' : `${h.commissionPct}% (own rate)`}</td>
                   <td>
+                    <Button variant="outline" onClick={() => setRateFor(h)} aria-label={`Set commission for ${h.name}`}>
+                      Set commission
+                    </Button>
                     {['approved', 'suspended'].includes(h.status) && (
                       <Button
                         variant="outline"

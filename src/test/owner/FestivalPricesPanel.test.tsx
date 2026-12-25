@@ -47,7 +47,7 @@ describe('Festival prices panel', () => {
     expect(within(row).getByText('AC room: ₹200 → ₹240 an hour · ₹1,000 → ₹1,200 a day')).toBeInTheDocument()
   })
 
-  it('adds the owner’s own dates with a preview, and blocks more than 50% above normal', async () => {
+  it("adds the owner's own dates with a ready-made increase and a preview", async () => {
     let sent: Record<string, unknown> | null = null
     server.use(http.post('/api/owner/properties/:pid/price-rules', async ({ request }) => {
       sent = await request.json() as Record<string, unknown>
@@ -61,28 +61,42 @@ describe('Festival prices panel', () => {
     await user.type(within(form).getByLabelText('Name'), 'Wedding season')
     await user.type(within(form).getByLabelText('First day'), '2027-11-20')
     await user.type(within(form).getByLabelText('Last day'), '2027-11-22')
-    const pct = within(form).getByLabelText(/Percent/)
-    await user.clear(pct)
-    await user.type(pct, '60')
+    // The super admin's ready-made increases, the smallest picked first.
+    expect(within(form).getByRole('radio', { name: '10% more' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(within(form).getByRole('radio', { name: '30% more' }))
+    expect(within(form).getByTestId('festival-preview')).toHaveTextContent('AC room: ₹200 → ₹260 an hour · ₹1,000 → ₹1,300 a day')
     await user.click(within(form).getByRole('button', { name: 'Add festival price' }))
-    expect(within(form).getByRole('alert')).toHaveTextContent('at most 50% above normal')
-    expect(sent).toBeNull()
-
-    await user.clear(pct)
-    await user.type(pct, '15')
-    expect(within(form).getByTestId('festival-preview')).toHaveTextContent('AC room: ₹200 → ₹230 an hour · ₹1,000 → ₹1,150 a day')
-    await user.click(within(form).getByRole('button', { name: 'Add festival price' }))
-    await waitFor(() => expect(sent).toMatchObject({ name: 'Wedding season', startsOn: '2027-11-20', endsOn: '2027-11-22', mode: 'percent', percent: 15, roomTypeId: null }))
+    await waitFor(() => expect(sent).toMatchObject({ name: 'Wedding season', startsOn: '2027-11-20', endsOn: '2027-11-22', mode: 'percent', percent: 30, roomTypeId: null }))
   })
 
-  it('allows fixed prices only for one room type', async () => {
+  it("lets the owner set their own price for one room type, within the super admin's limit", async () => {
+    let sent: Record<string, unknown> | null = null
+    server.use(
+      http.get('/api/owner/properties/:pid/price-rules', () => HttpResponse.json({ ...festivalPricesFixture, maxRaisePct: 30 })),
+      http.post('/api/owner/properties/:pid/price-rules', async ({ request }) => {
+        sent = await request.json() as Record<string, unknown>
+        return HttpResponse.json({ ...diwaliRule, id: 'rule-3' }, { status: 201 })
+      }),
+    )
     const user = userEvent.setup()
     renderWithQuery(<FestivalPricesPanel propertyId="prop-1" />)
     await user.click(await screen.findByRole('button', { name: 'Add your own dates' }))
     const form = screen.getByRole('form', { name: 'Add festival price' })
-    expect(within(form).getByRole('option', { name: 'Set new prices (one room type)' })).toBeDisabled()
+    expect(within(form).getByRole('radio', { name: 'My own price' })).toBeDisabled()
     await user.selectOptions(within(form).getByLabelText('Rooms'), 'rt-1')
-    expect(within(form).getByRole('option', { name: 'Set new prices (one room type)' })).not.toBeDisabled()
+    await user.click(within(form).getByRole('radio', { name: 'My own price' }))
+    expect(within(form).getByText('Your own price can be at most 30% above normal.')).toBeInTheDocument()
+    await user.type(within(form).getByLabelText('Name'), 'Suite week')
+    await user.type(within(form).getByLabelText('First day'), '2027-12-01')
+    await user.type(within(form).getByLabelText('Last day'), '2027-12-03')
+    const hourly = within(form).getByLabelText('Festival price per hour (₹)')
+    await user.type(hourly, '261')
+    await user.click(within(form).getByRole('button', { name: 'Add festival price' }))
+    expect(within(form).getByRole('alert')).toHaveTextContent('at most 30% above normal')
+    await user.clear(hourly)
+    await user.type(hourly, '250')
+    await user.click(within(form).getByRole('button', { name: 'Add festival price' }))
+    await waitFor(() => expect(sent).toMatchObject({ roomTypeId: 'rt-1', mode: 'fixed', percent: null, hourlyRatePaise: 25_000, fulldayRatePaise: null }))
   })
 
   it('shows the server’s reason when it refuses', async () => {

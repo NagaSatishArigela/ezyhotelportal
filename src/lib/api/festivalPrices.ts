@@ -35,8 +35,12 @@ export interface FestivalPreset {
 
 export interface FestivalPricesView {
   today: string
+  /** Super admin's limit: no festival price goes more than this above normal. */
   maxRaisePct: number
-  defaultPresetPercent: number
+  /** Super admin's ready-made increases, smallest first. */
+  presetPercents: number[]
+  /** What a ready-made festival switches on at: the smallest increase. */
+  defaultPresetPercent: number | null
   rules: FestivalRule[]
   presets: FestivalPreset[]
   roomTypes: Array<{ id: string; name: string } & RoomPrices>

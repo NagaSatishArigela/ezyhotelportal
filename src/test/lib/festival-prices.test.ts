@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_FESTIVAL_FORM,
+  emptyFestivalForm,
+  percentList,
   changeLabel,
   dateRangeLabel,
   festivalFormProblems,
@@ -38,6 +40,7 @@ describe('previewFestival', () => {
     expect(previewFestival(room, { mode: 'percent', percent: 20 })).toEqual({ hourlyRatePaise: 24_000, fulldayRatePaise: 120_000 })
     expect(previewFestival(room, { mode: 'percent', percent: 80 })).toEqual({ hourlyRatePaise: 30_000, fulldayRatePaise: 150_000 })
     expect(previewFestival(room, { mode: 'fixed', fulldayRatePaise: 130_000 })).toEqual({ hourlyRatePaise: 20_000, fulldayRatePaise: 130_000 })
+    expect(previewFestival(room, { mode: 'percent', percent: 30 }, 25)).toEqual({ hourlyRatePaise: 25_000, fulldayRatePaise: 125_000 })
   })
 })
 
@@ -54,16 +57,22 @@ describe('festivalFormProblems', () => {
     expect(festivalFormProblems({ ...form, startsOn: '' }, today, null)).toContain('Choose the start and end dates.')
   })
 
-  it('keeps the percent within 50% either way', () => {
-    expect(festivalFormProblems({ ...form, percent: '51' }, today, null)).toContain('A festival price can be at most 50% above normal.')
-    expect(festivalFormProblems({ ...form, percent: '-55' }, today, null)).toContain('A festival price can be at most 50% below normal.')
-    expect(festivalFormProblems({ ...form, percent: '0' }, today, null)).toContain('Enter a whole percent other than 0.')
+  it("takes only the super admin's ready-made increases", () => {
+    expect(festivalFormProblems({ ...form, percent: '25' }, today, null)).toContain('Pick one of the increases: 10%, 20% or 30%.')
+    expect(festivalFormProblems({ ...form, percent: '25' }, today, null, { maxRaisePct: 40, presetPercents: [15, 25] })).toEqual([])
+    expect(festivalFormProblems({ ...form, percent: '10' }, today, null, { maxRaisePct: 50, presetPercents: [] })).toContain('Set your own prices for one room type.')
+    expect(percentList([5, 15])).toBe('5% or 15%')
+    expect(emptyFestivalForm([15, 25]).percent).toBe('15')
+    expect(emptyFestivalForm([]).percent).toBe('')
   })
 
   it('checks fixed prices against the room', () => {
     const fixed = { ...form, mode: 'fixed' as const, roomTypeId: 'rt-1', hourlyRupees: '301', dayRupees: '' }
     expect(festivalFormProblems(fixed, today, room)).toContain('A festival price can be at most 50% above normal.')
     expect(festivalFormProblems({ ...fixed, hourlyRupees: '300' }, today, room)).toEqual([])
+    // A lower limit from the super admin: ₹200 + 30% = ₹260 at most.
+    expect(festivalFormProblems({ ...fixed, hourlyRupees: '261' }, today, room, { maxRaisePct: 30, presetPercents: [10] }))
+      .toContain('A festival price can be at most 30% above normal.')
     expect(festivalFormProblems({ ...fixed, roomTypeId: '' }, today, null)).toContain('Pick one room type for a fixed festival price.')
     expect(festivalFormProblems({ ...fixed, hourlyRupees: '' }, today, room)).toContain('Enter the festival hourly price, day price, or both.')
   })

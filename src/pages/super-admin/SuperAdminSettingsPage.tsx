@@ -15,6 +15,8 @@ import { Select } from '@/components/ui/select'
 import { SectionCard } from '@/components/shared/SectionCard'
 import { FieldWrapper } from '@/components/shared/FieldWrapper'
 import { Skeleton } from '@/components/ui/skeleton'
+import { FestivalDatesPanel } from './FestivalDatesPanel'
+import { parsePercents } from '@/lib/super-admin-rules'
 
 const DOW_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -37,6 +39,15 @@ const settingsSchema = z
     gstHighPct: num().min(0, 'Min 0%').max(28, 'Max 28%'),
     gstHourlyBasis: z.enum(['room_day_price', 'charged_amount']),
     walkInCommissionPct: num().min(0, 'Min 0%').max(30, 'Max 30%'),
+    festivalMaxRaisePct: num().int('Whole percent only').min(1, 'Min 1%').max(100, 'Max 100%'),
+    festivalPresetPercentsText: z.string(),
+  })
+  .superRefine((v, ctx) => {
+    const parsed = parsePercents(v.festivalPresetPercentsText)
+    if (typeof parsed === 'string') ctx.addIssue({ code: 'custom', path: ['festivalPresetPercentsText'], message: parsed })
+    else if (parsed.some((p) => p > v.festivalMaxRaisePct)) {
+      ctx.addIssue({ code: 'custom', path: ['festivalPresetPercentsText'], message: `Each increase must be at most the ${v.festivalMaxRaisePct}% limit` })
+    }
   })
   .refine((v) => v.hourlyRateMaxRupees > v.hourlyRateMinRupees, {
     path: ['hourlyRateMaxRupees'],
@@ -47,6 +58,7 @@ const settingsSchema = z
     message: 'Must be at least the lower GST rate',
   })
 type SettingsForm = z.infer<typeof settingsSchema>
+
 
 /** Platform defaults (plan §4) fill fields an older server doesn't send yet. */
 function toForm(s: PlatformSettings): SettingsForm {
@@ -66,6 +78,8 @@ function toForm(s: PlatformSettings): SettingsForm {
     gstHighPct: n(s.gstHighPct, 18),
     gstHourlyBasis: s.gstHourlyBasis ?? 'room_day_price',
     walkInCommissionPct: n(s.walkInCommissionPct, 0),
+    festivalMaxRaisePct: n(s.festivalMaxRaisePct, 50),
+    festivalPresetPercentsText: (s.festivalPresetPercents ?? [10, 20, 30]).join(', '),
   }
 }
 
@@ -85,6 +99,8 @@ function toPayload(v: SettingsForm): UpdateSettingsPayload {
     gstHighPct: v.gstHighPct,
     gstHourlyBasis: v.gstHourlyBasis,
     walkInCommissionPct: v.walkInCommissionPct,
+    festivalMaxRaisePct: v.festivalMaxRaisePct,
+    festivalPresetPercents: parsePercents(v.festivalPresetPercentsText) as number[],
   }
 }
 
@@ -190,6 +206,17 @@ export function SuperAdminSettingsPage() {
             </div>
           </SectionCard>
 
+          <SectionCard title="Festival prices" subtitle="What hotel owners can choose for festival dates. A booking keeps the price it was made at.">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <FieldWrapper label="Most above normal (%)" hint="No festival price can go higher than this (1–100)" error={errors.festivalMaxRaisePct?.message} required>
+                <Input {...register('festivalMaxRaisePct', { valueAsNumber: true })} type="number" step={1} min={1} max={100} aria-label="Festival price limit (%)" data-testid="festival-max-input" />
+              </FieldWrapper>
+              <FieldWrapper label="Ready-made increases (%)" hint="Owners pick one in a tap, for example 10, 20, 30" error={errors.festivalPresetPercentsText?.message} required>
+                <Input {...register('festivalPresetPercentsText')} inputMode="numeric" aria-label="Ready-made festival increases (%)" data-testid="festival-presets-input" />
+              </FieldWrapper>
+            </div>
+          </SectionCard>
+
           <SectionCard title="GST on room charges" subtitle="Saved on every booking. Final rules to be confirmed by the CA.">
             <div className="grid gap-5 sm:grid-cols-3">
               <FieldWrapper label="Threshold per day (₹)" hint="At or below: lower rate" error={errors.gstThresholdRupees?.message} required>
@@ -227,6 +254,7 @@ export function SuperAdminSettingsPage() {
           </div>
         </form>
       )}
+      <FestivalDatesPanel />
     </div>
   )
 }

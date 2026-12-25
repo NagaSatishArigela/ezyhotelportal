@@ -58,7 +58,8 @@ export const ownerRoomsFixture = [
 export const festivalPricesFixture = {
   today: '2027-01-01',
   maxRaisePct: 50,
-  defaultPresetPercent: 20,
+  presetPercents: [10, 20, 30],
+  defaultPresetPercent: 10,
   rules: [] as unknown[],
   presets: [
     { key: 'holi-2027', name: 'Holi 2027', startsOn: '2027-03-21', endsOn: '2027-03-23', ruleId: null, enabled: false },

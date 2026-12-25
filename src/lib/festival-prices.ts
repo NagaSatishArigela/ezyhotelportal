@@ -6,9 +6,24 @@
 import type { FestivalMode, FestivalRule, RoomPrices } from './api/festivalPrices'
 import { inr } from './desk/labels'
 
+/** Default limit; the super admin's setting (FestivalPricesView.maxRaisePct) wins. */
 export const MAX_RAISE_PCT = 50
 export const MAX_CUT_PCT = 50
 export const MAX_DAYS = 31
+
+/** The super admin's festival settings, as the server sends them. */
+export interface FestivalLimits {
+  maxRaisePct: number
+  presetPercents: number[]
+}
+
+export const DEFAULT_LIMITS: FestivalLimits = { maxRaisePct: MAX_RAISE_PCT, presetPercents: [10, 20, 30] }
+
+/** "10%, 20% or 30%" */
+export function percentList(list: number[]): string {
+  const bits = list.map((p) => `${p}%`)
+  return bits.length <= 1 ? bits.join('') : `${bits.slice(0, -1).join(', ')} or ${bits[bits.length - 1]}`
+}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -56,17 +71,18 @@ export function priceChangeLine(normal: RoomPrices, festival: RoomPrices): strin
 }
 
 const wholeRupees = (p: number) => Math.round(p / 100) * 100
-const ceiling = (normal: number) => Math.floor((normal * (100 + MAX_RAISE_PCT)) / 100)
+const ceiling = (normal: number, maxRaisePct: number = MAX_RAISE_PCT) => Math.floor((normal * (100 + maxRaisePct)) / 100)
 
 /** The room's festival prices, as the server works them out (before its hourly range check). */
 export function previewFestival(
   room: RoomPrices,
   rule: { mode: FestivalMode; percent?: number | null; hourlyRatePaise?: number | null; fulldayRatePaise?: number | null },
+  maxRaisePct: number = MAX_RAISE_PCT,
 ): RoomPrices {
   const one = (normal: number | null, fest: number | null | undefined) =>
-    normal == null ? null : fest == null ? normal : Math.max(0, Math.min(fest, ceiling(normal)))
+    normal == null ? null : fest == null ? normal : Math.max(0, Math.min(fest, ceiling(normal, maxRaisePct)))
   if (rule.mode === 'percent') {
-    const pct = Math.max(-MAX_CUT_PCT, Math.min(MAX_RAISE_PCT, rule.percent ?? 0))
+    const pct = Math.max(-MAX_CUT_PCT, Math.min(maxRaisePct, rule.percent ?? 0))
     return {
       hourlyRatePaise: one(room.hourlyRatePaise, room.hourlyRatePaise == null ? null : wholeRupees((room.hourlyRatePaise * (100 + pct)) / 100)),
       fulldayRatePaise: one(room.fulldayRatePaise, room.fulldayRatePaise == null ? null : wholeRupees((room.fulldayRatePaise * (100 + pct)) / 100)),
@@ -90,7 +106,12 @@ export interface FestivalFormValues {
 }
 
 /** Problems the owner can fix before saving; the server checks again. */
-export function festivalFormProblems(v: FestivalFormValues, today: string, room: RoomPrices | null): string[] {
+export function festivalFormProblems(
+  v: FestivalFormValues,
+  today: string,
+  room: RoomPrices | null,
+  limits: FestivalLimits = DEFAULT_LIMITS,
+): string[] {
   const errors: string[] = []
   if (v.name.trim().length < 2) errors.push('Give the festival price a name.')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v.startsOn) || !/^\d{4}-\d{2}-\d{2}$/.test(v.endsOn)) {
@@ -101,10 +122,10 @@ export function festivalFormProblems(v: FestivalFormValues, today: string, room:
     if (v.endsOn < today) errors.push('The dates have already passed.')
   }
   if (v.mode === 'percent') {
-    const p = Number(v.percent)
-    if (!v.percent.trim() || !Number.isInteger(p) || p === 0) errors.push('Enter a whole percent other than 0.')
-    else if (p > MAX_RAISE_PCT) errors.push(`A festival price can be at most ${MAX_RAISE_PCT}% above normal.`)
-    else if (p < -MAX_CUT_PCT) errors.push(`A festival price can be at most ${MAX_CUT_PCT}% below normal.`)
+    const allowed = limits.presetPercents.filter((x) => x <= limits.maxRaisePct)
+    if (!allowed.includes(Number(v.percent))) {
+      errors.push(allowed.length ? `Pick one of the increases: ${percentList(allowed)}.` : 'Set your own prices for one room type.')
+    }
   } else {
     if (!v.roomTypeId) errors.push('Pick one room type for a fixed festival price.')
     const h = v.hourlyRupees.trim() ? Number(v.hourlyRupees) : null
@@ -112,9 +133,9 @@ export function festivalFormProblems(v: FestivalFormValues, today: string, room:
     if (h == null && d == null) errors.push('Enter the festival hourly price, day price, or both.')
     for (const x of [h, d]) if (x != null && (!Number.isInteger(x) || x <= 0)) errors.push('Prices must be whole rupees.')
     if (room) {
-      if ((h != null && room.hourlyRatePaise != null && h * 100 > ceiling(room.hourlyRatePaise)) ||
-        (d != null && room.fulldayRatePaise != null && d * 100 > ceiling(room.fulldayRatePaise))) {
-        errors.push(`A festival price can be at most ${MAX_RAISE_PCT}% above normal.`)
+      if ((h != null && room.hourlyRatePaise != null && h * 100 > ceiling(room.hourlyRatePaise, limits.maxRaisePct)) ||
+        (d != null && room.fulldayRatePaise != null && d * 100 > ceiling(room.fulldayRatePaise, limits.maxRaisePct))) {
+        errors.push(`A festival price can be at most ${limits.maxRaisePct}% above normal.`)
       }
       if (h != null && room.hourlyRatePaise == null) errors.push('This room type has no hourly price to change.')
       if (d != null && room.fulldayRatePaise == null) errors.push('This room type has no full-day price to change.')
@@ -137,17 +158,22 @@ export function formToInput(v: FestivalFormValues) {
   }
 }
 
-export function ruleToForm(r: FestivalRule): FestivalFormValues {
+export function ruleToForm(r: FestivalRule, firstPercent: number | null = 20): FestivalFormValues {
   return {
     name: r.name,
     roomTypeId: r.roomTypeId ?? '',
     startsOn: r.startsOn,
     endsOn: r.endsOn,
     mode: r.mode,
-    percent: r.percent != null ? String(r.percent) : '20',
+    percent: r.percent != null ? String(r.percent) : firstPercent != null ? String(firstPercent) : '',
     hourlyRupees: r.hourlyRatePaise != null ? String(r.hourlyRatePaise / 100) : '',
     dayRupees: r.fulldayRatePaise != null ? String(r.fulldayRatePaise / 100) : '',
   }
+}
+
+/** A blank form: the first ready-made increase picked, or own prices when there are none. */
+export function emptyFestivalForm(presetPercents: number[]): FestivalFormValues {
+  return { ...EMPTY_FESTIVAL_FORM, percent: presetPercents[0] != null ? String(presetPercents[0]) : '' }
 }
 
 export const EMPTY_FESTIVAL_FORM: FestivalFormValues = {

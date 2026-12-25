@@ -29,7 +29,7 @@ test('owner: festival prices from Settings change the price guests are quoted', 
   await form.getByLabel('Name').fill('QA festival')
   await form.getByLabel('First day').fill(day)
   await form.getByLabel('Last day').fill(day)
-  await form.getByLabel(/Percent/).fill('20')
+  await form.getByRole('radio', { name: '20% more' }).click()
   await expect(form.getByTestId('festival-preview')).toContainText('→')
   await form.getByRole('button', { name: 'Add festival price' }).click()
   await expect(panel.getByRole('listitem', { name: 'QA festival' })).toBeVisible()

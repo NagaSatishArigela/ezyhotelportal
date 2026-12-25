@@ -11,6 +11,11 @@ vi.mock('@/lib/portal-api', () => ({
 }))
 // The live price preview calls the pricing API; it has its own tests.
 vi.mock('@/components/owner/CappedPricePreview', () => ({ CappedPricePreview: () => null }))
+const commission = vi.hoisted(() => ({ value: { commissionPct: 11, defaultPct: 11, isHotelRate: false, walkInCommissionPct: 0 } as Record<string, unknown> | null }))
+vi.mock('@/hooks/useCommissionRate', async (orig) => ({
+  ...(await orig<typeof import('@/hooks/useCommissionRate')>()),
+  useCommissionRate: () => commission.value,
+}))
 vi.mock('@/lib/save-application', () => ({ saveApplicationProgress: vi.fn().mockResolvedValue(undefined) }))
 
 const facilities = {
@@ -76,6 +81,16 @@ it('shows dormitory specifications for dormitory properties and keeps values in 
   ])
 })
 
+
+it("shows the server's commission rate, not one by property category", () => {
+  useOnboardingStore.getState().saveStepData(1, { propertyCategory: 'premium' })
+  useOnboardingStore.getState().saveStepData(2, { propertyType: 'hotel' })
+  commission.value = { commissionPct: 9.5, defaultPct: 11, isHotelRate: true, walkInCommissionPct: 0 }
+  render(<Step4LegalTax />)
+  expect(screen.getByTestId('commission-rate')).toHaveTextContent('Commission: 9.5% platform fee')
+  expect(screen.getByText('EzyHotels set this rate for your hotel.')).toBeInTheDocument()
+  commission.value = { commissionPct: 11, defaultPct: 11, isHotelRate: false, walkInCommissionPct: 0 }
+})
 
 it('keeps a legacy dorm room optional until the owner adds specifications', async () => {
   useOnboardingStore.getState().saveStepData(2, { propertyType: 'hotel' })

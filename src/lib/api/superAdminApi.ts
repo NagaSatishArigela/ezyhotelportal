@@ -56,6 +56,10 @@ export interface PlatformSettings {
   gstHighPct?: number | string
   gstHourlyBasis?: GstHourlyBasis
   walkInCommissionPct?: number | string
+  /** Festival prices: the most a festival price may be above normal (percent). */
+  festivalMaxRaisePct?: number
+  /** Festival prices: the ready-made increases owners pick from. */
+  festivalPresetPercents?: number[]
   updatedAt: string
   updatedBy: string | null
 }
@@ -85,6 +89,25 @@ export interface UpdateSettingsPayload {
   gstHighPct?: number
   gstHourlyBasis?: GstHourlyBasis
   walkInCommissionPct?: number
+  festivalMaxRaisePct?: number
+  festivalPresetPercents?: number[]
+}
+
+/** A festival every hotel can switch on. Dates are IST, YYYY-MM-DD, both included. */
+export interface FestivalDate {
+  id: string
+  key: string
+  name: string
+  startsOn: string
+  endsOn: string
+  isActive: boolean
+}
+
+export interface FestivalDateInput {
+  name?: string
+  startsOn?: string
+  endsOn?: string
+  isActive?: boolean
 }
 
 const BASE = '/super-admin'
@@ -107,4 +130,20 @@ export const superAdminApi = {
 
   updateSettings: (payload: UpdateSettingsPayload): Promise<PlatformSettings> =>
     api.patch<PlatformSettings>(`${BASE}/settings`, payload).then((r) => r.data),
+
+  /** A hotel's own commission rate for app bookings; null = the platform default. */
+  setHotelCommission: (propertyId: string, commissionPct: number | null): Promise<{ id: string; commissionPct: number | null }> =>
+    api.patch<{ id: string; commissionPct: number | null }>(`${BASE}/properties/${propertyId}/commission`, { commissionPct }).then((r) => r.data),
+
+  listFestivalDates: (): Promise<FestivalDate[]> =>
+    api.get<FestivalDate[]>(`${BASE}/festival-dates`).then((r) => r.data),
+
+  createFestivalDate: (body: Required<Pick<FestivalDateInput, 'name' | 'startsOn' | 'endsOn'>>): Promise<FestivalDate> =>
+    api.post<FestivalDate>(`${BASE}/festival-dates`, body).then((r) => r.data),
+
+  updateFestivalDate: (id: string, body: FestivalDateInput): Promise<FestivalDate> =>
+    api.patch<FestivalDate>(`${BASE}/festival-dates/${id}`, body).then((r) => r.data),
+
+  removeFestivalDate: (id: string): Promise<void> =>
+    api.delete(`${BASE}/festival-dates/${id}`).then(() => undefined),
 }

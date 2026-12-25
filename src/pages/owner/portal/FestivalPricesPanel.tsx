@@ -7,10 +7,9 @@ import { Select } from '@/components/ui/select'
 import { festivalPricesApi, type FestivalPricesView, type FestivalRule } from '@/lib/api/festivalPrices'
 import { apiErrorMessage } from '@/lib/api-error'
 import {
-  EMPTY_FESTIVAL_FORM,
   type FestivalFormValues,
-  MAX_RAISE_PCT,
   changeLabel,
+  emptyFestivalForm,
   dateRangeLabel,
   festivalFormProblems,
   formToInput,
@@ -45,10 +44,12 @@ function FestivalForm({
   const [tried, setTried] = useState(false)
   const set = <K extends keyof FestivalFormValues>(k: K, value: FestivalFormValues[K]) => setV((s) => ({ ...s, [k]: value }))
   const room = view.roomTypes.find((r) => r.id === v.roomTypeId) ?? null
-  const problems = festivalFormProblems(v, view.today, room)
+  const limits = { maxRaisePct: view.maxRaisePct, presetPercents: view.presetPercents }
+  const choices = view.presetPercents.filter((p) => p <= view.maxRaisePct)
+  const problems = festivalFormProblems(v, view.today, room, limits)
   const covered = v.roomTypeId ? view.roomTypes.filter((r) => r.id === v.roomTypeId) : view.roomTypes
   const preview = problems.length === 0
-    ? covered.map((r) => ({ name: r.name, line: priceChangeLine(r, previewFestival(r, formToInput(v))) }))
+    ? covered.map((r) => ({ name: r.name, line: priceChangeLine(r, previewFestival(r, formToInput(v), view.maxRaisePct)) }))
     : []
 
   return (
@@ -82,26 +83,36 @@ function FestivalForm({
           <label htmlFor={id('rooms')} className="block text-sm font-semibold text-navy-700">Rooms</label>
           <Select id={id('rooms')} className="mt-1.5" value={v.roomTypeId} onChange={(e) => {
             const next = e.target.value
-            setV((s) => ({ ...s, roomTypeId: next, mode: next ? s.mode : 'percent' }))
+            setV((s) => ({ ...s, roomTypeId: next, ...(next || s.mode === 'percent' ? {} : { mode: 'percent' as const, percent: choices[0] != null ? String(choices[0]) : '' }) }))
           }}>
             <option value="">Every room type</option>
             {view.roomTypes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </Select>
         </div>
-        <div>
-          <label htmlFor={id('mode')} className="block text-sm font-semibold text-navy-700">Change</label>
-          <Select id={id('mode')} className="mt-1.5" value={v.mode} onChange={(e) => set('mode', e.target.value as FestivalFormValues['mode'])}>
-            <option value="percent">By a percent</option>
-            <option value="fixed" disabled={!v.roomTypeId}>Set new prices (one room type)</option>
-          </Select>
-        </div>
-        {v.mode === 'percent' ? (
-          <div>
-            <label htmlFor={id('pct')} className="block text-sm font-semibold text-navy-700">Percent (use minus to lower)</label>
-            <Input id={id('pct')} type="number" inputMode="numeric" className="mt-1.5" min={-50} max={MAX_RAISE_PCT} step={1}
-              value={v.percent} onChange={(e) => set('percent', e.target.value)} />
+        <fieldset className="sm:col-span-2">
+          <legend className="block text-sm font-semibold text-navy-700">Festival price</legend>
+          <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Festival price">
+            {choices.map((p) => {
+              const on = v.mode === 'percent' && v.percent === String(p)
+              return (
+                <button key={p} type="button" role="radio" aria-checked={on}
+                  onClick={() => setV((s) => ({ ...s, mode: 'percent', percent: String(p) }))}
+                  className={on ? 'rounded-full border-2 border-primary-600 bg-primary-50 px-4 py-1.5 text-sm font-semibold text-navy-900' : 'rounded-full border border-border bg-white px-4 py-1.5 text-sm text-navy-700 hover:border-navy-300'}>
+                  {p}% more
+                </button>
+              )
+            })}
+            <button type="button" role="radio" aria-checked={v.mode === 'fixed'} disabled={!v.roomTypeId}
+              onClick={() => set('mode', 'fixed')}
+              className={v.mode === 'fixed' ? 'rounded-full border-2 border-primary-600 bg-primary-50 px-4 py-1.5 text-sm font-semibold text-navy-900' : 'rounded-full border border-border bg-white px-4 py-1.5 text-sm text-navy-700 hover:border-navy-300 disabled:opacity-50'}>
+              My own price
+            </button>
           </div>
-        ) : (
+          <p className="mt-1 text-xs text-navy-500">
+            {v.roomTypeId ? `Your own price can be at most ${view.maxRaisePct}% above normal.` : 'To set your own price, pick one room type.'}
+          </p>
+        </fieldset>
+        {v.mode === 'fixed' && (
           <>
             <div>
               <label htmlFor={id('hourly')} className="block text-sm font-semibold text-navy-700">Festival price per hour (₹)</label>
@@ -244,7 +255,7 @@ export function FestivalPricesPanel({ propertyId, readOnly = false }: { property
         <PanelTitle id={`${uid}-title`}>Festival prices</PanelTitle>
         <p className="mt-1 text-sm text-navy-600">
           Raise or lower prices for set dates. Guests see the festival price before they book, and a booking keeps the price it was made at.
-          A festival price can be at most {MAX_RAISE_PCT}% above normal, and a stay never costs more than that day's full-day price.
+          A festival price can be at most {data ? data.maxRaisePct : 50}% above normal, and a stay never costs more than that day's full-day price.
         </p>
       </div>
 
@@ -254,7 +265,9 @@ export function FestivalPricesPanel({ propertyId, readOnly = false }: { property
             <>
               {data.presets.length > 0 && (
                 <fieldset className="space-y-2">
-                  <legend className="text-sm font-semibold text-navy-700">Ready-made festivals (every room type, {data.defaultPresetPercent}% above normal, you can edit after)</legend>
+                  <legend className="text-sm font-semibold text-navy-700">
+                    Ready-made festivals{data.defaultPresetPercent != null ? ` (every room type, ${data.defaultPresetPercent}% more, you can change it after)` : ''}
+                  </legend>
                   <ul className="grid gap-2 sm:grid-cols-2">
                     {data.presets.map((p) => (
                       <li key={p.key} className="flex items-start gap-3 rounded-[10px] border border-border px-3 py-2">
@@ -286,7 +299,7 @@ export function FestivalPricesPanel({ propertyId, readOnly = false }: { property
                     {data.rules.map((r) =>
                       editing?.kind === 'edit' && editing.rule.id === r.id ? (
                         <li key={r.id}>
-                          <FestivalForm view={data} initial={ruleToForm(r)} saving={update.isPending} submitLabel={`Save ${r.name}`} serverError={serverError}
+                          <FestivalForm view={data} initial={ruleToForm(r, data.presetPercents[0] ?? null)} saving={update.isPending} submitLabel={`Save ${r.name}`} serverError={serverError}
                             onCancel={() => setEditing(null)}
                             onSubmit={(v) => { setServerError(null); update.mutate({ ruleId: r.id, body: formToInput(v) }) }} />
                         </li>
@@ -302,7 +315,7 @@ export function FestivalPricesPanel({ propertyId, readOnly = false }: { property
               </div>
 
               {!readOnly && (editing?.kind === 'new' ? (
-                <FestivalForm view={data} initial={EMPTY_FESTIVAL_FORM} saving={create.isPending} submitLabel="Add festival price" serverError={serverError}
+                <FestivalForm view={data} initial={emptyFestivalForm(data.presetPercents.filter((p) => p <= data.maxRaisePct))} saving={create.isPending} submitLabel="Add festival price" serverError={serverError}
                   onCancel={() => setEditing(null)} onSubmit={(v) => { setServerError(null); create.mutate(v) }} />
               ) : (
                 <Button type="button" size="sm" variant="outline" onClick={() => setEditing({ kind: 'new' })} disabled={busy}>

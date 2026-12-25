@@ -33,6 +33,7 @@ import { uploadErrorMessage } from '@/lib/upload-error'
 import { UploadedPhoto } from '@/components/shared/UploadedPhoto'
 import { cn, formatINR } from '@/lib/utils'
 import { useOnboardingStore } from '@/store/onboarding.store'
+import { commissionLabel, useCommissionRate } from '@/hooks/useCommissionRate'
 import { useAutoSave, useAutoSaveSnapshot } from '@/hooks/useAutoSave'
 import {
   saveOnboardingStep,
@@ -99,13 +100,9 @@ function useOnboardingAutoSave(step: number, validate?: () => Promise<boolean>) 
 
 // ── Shared helpers ─────────────────────────────────────────────────────────
 
-const PLATFORM_COMMISSION = 12 // default %; editable by Admin in Super Admin settings
-
-const COMMISSION_BY_CATEGORY: Record<string, number> = {
-  budget: 12,
-  mid: 10,
-  premium: 8,
-}
+// Commission comes from the server (useCommissionRate): the super admin's
+// default, or a rate EzyHotels set for this hotel. It no longer depends on
+// the property category.
 
 function StepHeader({ step, title, subtitle }: { step: number; title: string; subtitle: string }) {
   return (
@@ -155,9 +152,9 @@ function TwoCol({ children, side }: { children: React.ReactNode; side: React.Rea
 
 
 const CATEGORIES = [
-  { value: 'budget',  label: 'Budget',      desc: 'Economy lodging, no frills', commission: 12 },
-  { value: 'mid',     label: 'Mid-market',  desc: 'Comfort + standard amenities', commission: 10 },
-  { value: 'premium', label: 'Premium',     desc: 'Upscale experience, full service', commission: 8 },
+  { value: 'budget',  label: 'Budget',      desc: 'Economy lodging, no frills' },
+  { value: 'mid',     label: 'Mid-market',  desc: 'Comfort + standard amenities' },
+  { value: 'premium', label: 'Premium',     desc: 'Upscale experience, full service' },
 ]
 
 export function Step1PropertyDetails() {
@@ -217,7 +214,7 @@ export function Step1PropertyDetails() {
 
           <div>
             <p className="text-sm font-semibold text-navy-700 mb-3">Property category <span className="text-error-500">*</span></p>
-            <p className="text-xs text-navy-500 mb-3">Determines the platform commission rate and guest expectations.</p>
+            <p className="text-xs text-navy-500 mb-3">Tells guests what to expect.</p>
             <div className="grid gap-3 sm:grid-cols-3">
               {CATEGORIES.map((cat) => (
                 <button
@@ -233,11 +230,9 @@ export function Step1PropertyDetails() {
                 >
                   <p className="font-bold text-navy-900">{cat.label}</p>
                   <p className="text-xs text-navy-500 mt-0.5">{cat.desc}</p>
-                  <p className="text-xs font-bold text-primary-600 mt-2">{cat.commission}% commission</p>
                 </button>
               ))}
             </div>
-            <p className="text-xs text-navy-400 mt-2">Default rate. Can be customised by EzyHotels admin.</p>
           </div>
 
         </div>
@@ -965,10 +960,10 @@ function RoomCard({ room, onUpdate, onDelete, bookingPolicy, dormitoryProperty, 
 export function Step4LegalTax() {
   const stored = useOnboardingStore((s) => s.stepData[4] as Partial<Step4Data> | undefined)
   const step2Data = useOnboardingStore((s) => s.stepData[2] as Partial<Step2Data> | undefined)
-  const step1Data = useOnboardingStore((s) => s.stepData[1] as Partial<Step1Data> | undefined)
   const bookingPolicy = step2Data?.bookingPolicy ?? 'both'
-  const category = step1Data?.propertyCategory ?? 'mid'
-  const commission = COMMISSION_BY_CATEGORY[category] ?? PLATFORM_COMMISSION
+  const draftId = useOnboardingStore((s) => s.draftId)
+  const rate = useCommissionRate(draftId)
+  const commission = rate?.commissionPct ?? null
 
   const propertyType = step2Data?.propertyType ?? 'hotel'
   const isDormitory = propertyType === 'dormitory'
@@ -1021,7 +1016,7 @@ export function Step4LegalTax() {
   }
 
   const exampleRoom = rooms[0]
-  const exampleNet = exampleRoom?.hourlyRate ? Math.round(exampleRoom.hourlyRate * (1 - commission / 100)) : null
+  const exampleNet = exampleRoom?.hourlyRate && commission != null ? Math.round(exampleRoom.hourlyRate * (1 - commission / 100)) : null
 
   return (
     <div className="space-y-6">
@@ -1033,16 +1028,16 @@ export function Step4LegalTax() {
           <IndianRupee size={18} />
         </div>
         <div className="flex-1">
-          <p className="font-display font-bold text-navy-900">Commission — {commission}% platform fee</p>
+          <p className="font-display font-bold text-navy-900" data-testid="commission-rate">Commission: {commissionLabel(rate)} platform fee</p>
           <p className="text-sm text-navy-600 mt-1">
-            EzyHotels charges <strong>{commission}%</strong> on each completed booking.
+            EzyHotels charges <strong>{commissionLabel(rate)}</strong> on each completed app booking.
             {exampleNet && exampleRoom?.hourlyRate && (
               <> At <strong>₹{exampleRoom.hourlyRate}/hr</strong>, you receive <strong>₹{exampleNet}/hr</strong> net.</>
             )}
             {' '}Settled directly to your bank account.
           </p>
           <p className="text-xs text-navy-400 mt-1">
-            Rate based on your <strong className="capitalize">{category}</strong> property category. Custom rates can be set by EzyHotels admin.
+            {rate?.isHotelRate ? 'EzyHotels set this rate for your hotel.' : 'This is the EzyHotels rate for every hotel. EzyHotels can agree a different rate with you.'}
           </p>
         </div>
       </div>
@@ -1452,7 +1447,9 @@ export function Step7ReviewSubmit() {
   const navigate = useNavigate()
   const completeStep = useOnboardingStore((s) => s.completeStep)
 
-  const commission = COMMISSION_BY_CATEGORY[s1?.propertyCategory ?? 'mid'] ?? PLATFORM_COMMISSION
+  const draftId = useOnboardingStore((s) => s.draftId)
+  const rate = useCommissionRate(draftId)
+  const commission = rate?.commissionPct ?? null
 
   const completed = completedOnboardingSteps(stepData, savedCompliance ?? false)
   const CHECKLIST = [
@@ -1476,7 +1473,7 @@ export function Step7ReviewSubmit() {
     {
       step: 4, icon: IndianRupee, label: 'Rooms & pricing',
       summary: s4?.rooms?.length
-        ? `${s4.rooms.length} room type${s4.rooms.length > 1 ? 's' : ''} · Commission ${commission}%`
+        ? `${s4.rooms.length} room type${s4.rooms.length > 1 ? 's' : ''} · Commission ${commissionLabel(rate)}`
         : 'Not completed',
       ok: completed.includes(4),
     },
@@ -1532,7 +1529,7 @@ export function Step7ReviewSubmit() {
   const estimatedEarning = (() => {
     if (s2?.bookingPolicy === 'fullday') return null
     const rooms = s4?.rooms ?? []
-    if (!rooms.some(room => room.hourlyRate)) return null
+    if (!rooms.some(room => room.hourlyRate) || commission == null) return null
     const avgHourly = rooms.reduce((sum, r) => sum + (r.hourlyRate ?? 0), 0) / rooms.filter((r) => r.hourlyRate).length
     const net = avgHourly * (1 - commission / 100)
     return { gross: Math.round(avgHourly), net: Math.round(net) }
@@ -1548,7 +1545,7 @@ export function Step7ReviewSubmit() {
         <div className="rounded-(--radius-lg) border border-primary-200 bg-primary-50 p-5">
           <p className="font-display font-bold text-navy-900 mb-1">Estimated earnings preview</p>
           <p className="text-sm text-navy-600">
-            At an average hourly rate of <strong>₹{estimatedEarning.gross}/hr</strong> with {commission}% commission,
+            At an average hourly rate of <strong>₹{estimatedEarning.gross}/hr</strong> with {commissionLabel(rate)} commission,
             you receive <strong>₹{estimatedEarning.net}/hr</strong> per booking. At 70% occupancy that's approximately{' '}
             <strong>₹{formatINR(Math.round(estimatedEarning.net * 6 * 22))}/month</strong>.
           </p>
