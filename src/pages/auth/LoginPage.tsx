@@ -23,7 +23,13 @@ const loginSchema = z.object({
 })
 type LoginForm = z.infer<typeof loginSchema>
 
-const DEMO_ACCOUNTS = [
+/**
+ * Demo sign-ins exist only in development builds (`vite dev`). In a production
+ * build both constants are empty, so no demo e-mail or password is shipped
+ * and nothing can prefill the form.
+ */
+const DEMO_PASSWORD = import.meta.env.DEV ? 'demo1234' : ''
+const DEMO_ACCOUNTS = !import.meta.env.DEV ? [] : [
   { label: 'Owner — Onboarding', email: 'owner@demo.com',       colorCls: 'bg-primary-50 text-primary-700 hover:bg-primary-100' },
   { label: 'Owner — Approved',   email: 'approved@demo.com',    colorCls: 'bg-success-50 text-success-700 hover:bg-success-50' },
   { label: 'Admin',              email: 'admin@demo.com',       colorCls: 'bg-navy-100 text-navy-700 hover:bg-navy-200' },
@@ -81,8 +87,9 @@ export function LoginPage() {
   }
 
   const fillDemo = (email: string) => {
+    if (!import.meta.env.DEV) return
     setValue('email', email, { shouldValidate: false })
-    setValue('password', 'demo1234', { shouldValidate: false })
+    setValue('password', DEMO_PASSWORD, { shouldValidate: false })
   }
 
   return (
@@ -184,7 +191,7 @@ export function LoginPage() {
           </p>
 
           {/* Demo accounts — only shown in development builds */}
-          {import.meta.env.DEV && (
+          {import.meta.env.DEV && DEMO_ACCOUNTS.length > 0 && (
             <div className="mt-8 pt-6 border-t border-border">
               <p className="text-xs font-bold text-navy-400 uppercase tracking-wider mb-3">
                 Demo accounts — click to fill
@@ -207,7 +214,7 @@ export function LoginPage() {
               </div>
               <p className="text-[11px] text-navy-300 mt-2">
                 Password for all:{' '}
-                <span className="font-mono bg-navy-50 px-1 rounded text-navy-500">demo1234</span>
+                <span className="font-mono bg-navy-50 px-1 rounded text-navy-500">{DEMO_PASSWORD}</span>
               </p>
             </div>
           )}
