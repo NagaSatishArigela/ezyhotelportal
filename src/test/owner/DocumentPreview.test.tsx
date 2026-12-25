@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FilePreview } from '@/components/shared/FilePreview'
 import { documentApiPath, isProtectedDocumentUrl } from '@/lib/api/documents'
 import { useAuthStore } from '@/store/auth.store'
+import { usePropertyStore } from '@/store/property.store'
 import { server } from '../mocks/server'
 
 beforeEach(() => {
@@ -14,6 +15,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   useAuthStore.setState({ token: null })
+  usePropertyStore.getState().reset()
 })
 
 describe('protected KYC documents', () => {
@@ -64,5 +66,17 @@ describe('protected KYC documents', () => {
     expect(isProtectedDocumentUrl('/uploads/photos/p/a.jpg')).toBe(false)
     expect(isProtectedDocumentUrl('blob:http://localhost/abc')).toBe(false)
     expect(documentApiPath('https://evil.example/x/uploads/documents/p/a.pdf?v=2')).toBe('/uploads/documents/p/a.pdf?v=2')
+  })
+
+  it('never fetches a KYC document for a manager of the active property', async () => {
+    let calls = 0
+    server.use(http.get('/api/uploads/documents/:pid/:file', () => { calls += 1; return new HttpResponse(new Blob(['x'])) }))
+    usePropertyStore.getState().setProperties([{ id: 'prop-1', name: 'Sample', city: null, status: 'approved', role: 'MANAGER', submissionRef: null }])
+    const user = userEvent.setup()
+    render(<FilePreview src="/uploads/documents/prop-1/pan-card.pdf" name="PAN card" isPdf />)
+    await user.click(screen.getByRole('button', { name: 'Preview PAN card' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be opened')
+    expect(calls).toBe(0)
+    expect(URL.createObjectURL).not.toHaveBeenCalled()
   })
 })

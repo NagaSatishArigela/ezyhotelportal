@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { useAuthStore } from '@/store/auth.store'
+import { usePropertyStore } from '@/store/property.store'
+
+/** Admin, support and super admin review KYC for every property. */
+function isStaffViewer(): boolean {
+  const role = useAuthStore.getState().user?.role
+  return role === 'admin' || role === 'super_admin' || role === 'support'
+}
 
 /**
  * KYC documents are no longer public (M11 security fix): the server answers
@@ -51,11 +59,16 @@ export interface DocumentSrc {
  * anything else (photos, local blob: previews) passes through unchanged.
  */
 export function useDocumentSrc(url: string | undefined, enabled = true): DocumentSrc {
+  // KYC documents are owner/admin only: a manager or staff member never fetches one.
+  const blocked = usePropertyStore((st) => {
+    const active = st.properties.find((p) => p.id === st.activePropertyId)
+    return !!active && active.role !== 'OWNER'
+  }) && !isStaffViewer()
   const isProtected = isProtectedDocumentUrl(url)
   const [state, setState] = useState<{ src?: string; type?: string; loading: boolean; error: boolean }>({ loading: false, error: false })
 
   useEffect(() => {
-    if (!url || !isProtected || !enabled) {
+    if (!url || !isProtected || !enabled || blocked) {
       setState({ loading: false, error: false })
       return
     }
@@ -75,8 +88,9 @@ export function useDocumentSrc(url: string | undefined, enabled = true): Documen
       cancelled = true
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [url, isProtected, enabled])
+  }, [url, isProtected, enabled, blocked])
 
   if (!isProtected) return { src: url, loading: false, error: false, type: undefined }
+  if (blocked) return { src: undefined, loading: false, error: true, type: undefined }
   return { src: state.src, loading: state.loading, error: state.error, type: state.type }
 }
