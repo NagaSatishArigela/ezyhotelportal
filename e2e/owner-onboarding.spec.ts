@@ -134,6 +134,14 @@ async function loginAsOwner(page: Page) {
 // Tokens live in memory only, so a full page load signs the owner out. Tests
 // move between wizard steps with goInApp(), which keeps the running app.
 
+/** Every required field on step 1, so Continue passes validation. */
+async function fillStep1(page: Page, ownerName = 'Ravi Nair') {
+  await page.getByPlaceholder('As on government ID').fill(ownerName)
+  await page.getByPlaceholder('10-digit number').fill('9876543210')
+  await page.getByPlaceholder('yourname@business.com').fill('ravi@theparkoaks.in')
+  await page.getByPlaceholder('Exact name as per GST / PAN').fill('Ravi Nair Hospitality')
+}
+
 async function uploadDoc(page: Page, ariaLabel: string, docName: string) {
   await page.locator(`input[type="file"][aria-label="${ariaLabel}"]`).setInputFiles(mockPdf(docName))
   await expect(page.getByText(`${docName}.pdf`).first()).toBeVisible({ timeout: 6000 })
@@ -177,6 +185,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await page.getByPlaceholder('e.g. The Park Suites').fill('The Park Oaks')
     await page.getByRole('button', { name: 'Hotel' }).click()
     await page.getByPlaceholder('Building, street, locality').fill('12 MG Road, Central Business District')
+    await page.getByPlaceholder('Landmark area, sector, or nearby directions').fill('Opposite Trinity metro station')
     await page.getByPlaceholder('6 digits').fill('560001')
     await page.getByPlaceholder('6 digits').blur()
     await expect(page.getByPlaceholder('Auto-filled').first()).toHaveValue('Bengaluru', { timeout: 3000 })
@@ -300,7 +309,9 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await expect(page.getByPlaceholder('As on government ID')).toHaveValue('Persistent Owner')
   })
 
-  test('Continue flushes pending save (saveNow) before navigating to next step', async ({ page }) => {
+  test('Continue keeps step 1 locally and sends no partial save to the server', async ({ page }) => {
+    // Server step 1 needs fields from portal steps 1 and 2, so nothing is sent
+    // until step 2 is complete (a partial PATCH would be rejected with 400).
     await loginAsOwner(page)
 
     const step1Patches: string[] = []
@@ -317,12 +328,14 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await page.getByRole('button', { name: /Continue/ }).click()
     await expect(page).toHaveURL('/owner/onboarding/step2', { timeout: 8000 })
 
-    expect(step1Patches.length).toBeGreaterThan(0)
+    expect(step1Patches).toHaveLength(0)
+    const saved = await page.evaluate(() => window.localStorage.getItem('stayflex-onboarding') ?? '')
+    expect(saved).toContain('Flush Test Owner')
   })
 
   test('Back button returns to previous step without losing store data', async ({ page }) => {
     await loginAsOwner(page)
-    await page.getByPlaceholder('As on government ID').fill('Back Nav Owner')
+    await fillStep1(page, 'Back Nav Owner')
 
     await page.getByRole('button', { name: /Continue/ }).click()
     await expect(page).toHaveURL('/owner/onboarding/step2', { timeout: 8000 })
@@ -387,6 +400,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
 
   test('sidebar marks step 1 as completed after advancing to step 2', async ({ page }) => {
     await loginAsOwner(page)
+    await fillStep1(page)
     await page.getByRole('button', { name: /Continue/ }).click()
     await expect(page).toHaveURL('/owner/onboarding/step2', { timeout: 8000 })
 
@@ -571,12 +585,13 @@ test.describe('Negative Paths — Validation & Error States', () => {
     await expect(page.getByText('↗ Click to complete').first()).toBeVisible()
   })
 
-  test('Step 7: WizardShell footer shows "Submit for review" label on last step', async ({ page }) => {
+  test('Step 7: the only submit button is the one under the declaration', async ({ page }) => {
     await goInApp(page, '/owner/onboarding/step7')
     await expectStepHeading(page, 'Review & submit')
 
-    const footerBtn = page.locator('button', { hasText: 'Submit for review' }).last()
-    await expect(footerBtn).toBeEnabled()
+    // The footer offers Back and Save & exit on the last step, not a second submit.
+    await expect(page.locator('button', { hasText: 'Submit for review' })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Save & exit' })).toBeVisible()
   })
 
 })
