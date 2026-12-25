@@ -54,6 +54,20 @@ export const ownerRoomsFixture = [
   { id: 'rt-suite', type: 'suite', count: 2, hourlyRatePaise: 90000, fulldayRatePaise: 600000, maxOccupancy: 3, outOfOrderCount: 0, outOfOrderReason: null, isPaused: true },
 ]
 
+/** GET /owner/properties/:id/price-rules — festival prices, none set yet. */
+export const festivalPricesFixture = {
+  today: '2027-01-01',
+  maxRaisePct: 50,
+  presetPercents: [10, 20, 30],
+  defaultPresetPercent: 10,
+  rules: [] as unknown[],
+  presets: [
+    { key: 'holi-2027', name: 'Holi 2027', startsOn: '2027-03-21', endsOn: '2027-03-23', ruleId: null, enabled: false },
+    { key: 'diwali-2027', name: 'Diwali 2027', startsOn: '2027-10-27', endsOn: '2027-10-31', ruleId: null, enabled: false },
+  ],
+  roomTypes: [{ id: 'rt-1', name: 'AC room', hourlyRatePaise: 20_000, fulldayRatePaise: 100_000 }],
+}
+
 export const ownerHandlers = [
   // ── Pricing ────────────────────────────────────────────────────────────────
   http.post('/api/pricing/preview', async ({ request }) => {
@@ -87,6 +101,7 @@ export const ownerHandlers = [
 
   // ── Settings ───────────────────────────────────────────────────────────────
   http.get('/api/properties/:pid/settings', () => HttpResponse.json(ownerSettingsFixture)),
+  http.get('/api/owner/properties/:pid/price-rules', () => HttpResponse.json(festivalPricesFixture)),
   http.patch('/api/properties/:pid/settings', async ({ request }) => {
     const body = await request.json() as Record<string, unknown>
     return HttpResponse.json({ ...ownerSettingsFixture, ...body })

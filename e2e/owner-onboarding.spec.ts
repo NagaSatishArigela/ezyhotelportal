@@ -73,6 +73,11 @@ async function setupApiMocks(page: Page) {
   })
 
   // A new owner has no property yet, so the portal sends them to the wizard.
+  // The commission rate comes from the server (super admin default or the hotel's own rate).
+  await page.route('**/api/pricing/commission**', async (route) => {
+    await route.fulfill({ json: { commissionPct: 11, defaultPct: 11, isHotelRate: false, walkInCommissionPct: 0 } })
+  })
+
   await page.route('**/api/me/properties', async (route) => {
     await route.fulfill({ json: [] })
   })
@@ -205,7 +210,6 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await page.getByPlaceholder('Exact name as per GST / PAN').fill('Ravi Nair Hospitality LLP')
     await page.getByPlaceholder('22AAAAA0000A1Z5').fill('29ABCDE1234F1Z5')
     await page.getByRole('button', { name: /Premium/ }).click()
-    await expect(page.getByText('8% commission')).toBeVisible()
 
     await page.getByRole('button', { name: /Continue/ }).click()
     await expect(page).toHaveURL('/owner/onboarding/step2', { timeout: 8000 })
@@ -390,18 +394,15 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await expect(page).toHaveURL('/owner/status', { timeout: 5000 })
   })
 
-  test('property category buttons show correct commission rate', async ({ page }) => {
+  test('commission comes from the server, not the property category', async ({ page }) => {
     await loginAsOwner(page)
 
-    // Labels as on develop's screen (see morning notes: the server charges one platform rate).
-    await page.getByRole('button', { name: /Budget/ }).click()
-    await expect(page.getByText('12% commission')).toBeVisible()
-
-    await page.getByRole('button', { name: /Mid-market/ }).click()
-    await expect(page.getByText('10% commission')).toBeVisible()
-
     await page.getByRole('button', { name: /Premium/ }).click()
-    await expect(page.getByText('8% commission')).toBeVisible()
+    await expect(page.getByText(/% commission/)).toHaveCount(0)
+
+    await goInApp(page, '/owner/onboarding/step4')
+    await expect(page.getByTestId('commission-rate')).toHaveText('Commission: 11% platform fee')
+    await expect(page.getByText('This is the EzyHotels rate for every hotel.', { exact: false })).toBeVisible()
   })
 
   test('IFSC blur auto-fills bank name and branch in bank name input', async ({ page }) => {

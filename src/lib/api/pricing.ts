@@ -31,7 +31,21 @@ export interface PricingPreviewResult {
   quotes: Quote[]
 }
 
+/** GET /pricing/commission: the platform's cut of each app booking for this hotel. */
+export interface CommissionRate {
+  commissionPct: number
+  defaultPct: number
+  /** True when EzyHotels set this hotel's own rate. */
+  isHotelRate: boolean
+  walkInCommissionPct: number
+}
+
 export const pricingApi = {
+  /** The super admin's default rate, or the hotel's own rate when one is set. */
+  commission(propertyId?: string | null): Promise<CommissionRate> {
+    return api.get<CommissionRate>('/pricing/commission', { params: propertyId ? { propertyId } : {} }).then((r) => r.data)
+  },
+
   /** POST /pricing/preview — owner editor preview before saving (any logged-in role). */
   preview(body: PricingPreviewRequest): Promise<PricingPreviewResult> {
     return api.post<PricingPreviewResult>('/pricing/preview', body).then((r) => ({
