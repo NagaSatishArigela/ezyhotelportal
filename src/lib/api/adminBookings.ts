@@ -66,6 +66,20 @@ export interface AdminBookingListItem {
   createdAt: string
 }
 
+/** POST /admin/bookings/:id/extend/quote → the price of `hours` more, from the hotel's rates. */
+export interface AdminExtensionQuote {
+  hoursAdded: number
+  newTotalHours: number
+  amountPaise: number
+  gstRatePct: number
+  gstPaise: number
+  totalPaise: number
+  commissionPaise: number
+  capApplied: boolean
+  /** Most extra hours the room is free for (and the 7-day limit allows). */
+  maxHoursAvailable?: number
+}
+
 export interface AdminActiveBookingItem extends AdminBookingListItem {
   timeRemainingSeconds: number
   isOverdue: boolean
@@ -233,7 +247,14 @@ export const adminBookingsApi = {
     return res.data
   },
 
-  async extend(id: string, body: { newCheckOutAt: string; extensionAmountPaise: number }): Promise<AdminBooking> {
+  /** The server prices the extra hours (per-hour with the full-day cap); the admin never types a price. */
+  async extendQuote(id: string, hours: number): Promise<AdminExtensionQuote> {
+    const res = await api.post<AdminExtensionQuote>(`/admin/bookings/${id}/extend/quote`, { hours })
+    return res.data
+  },
+
+  /** `reasonText` is required (at least 5 characters) and goes to the audit log. */
+  async extend(id: string, body: { hours: number; reasonText: string }): Promise<AdminBooking> {
     const res = await api.post<AdminBooking>(`/admin/bookings/${id}/extend`, body)
     return res.data
   },

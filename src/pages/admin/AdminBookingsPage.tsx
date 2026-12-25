@@ -29,6 +29,8 @@ import {
   type BookingStatus,
   type BookingType,
 } from '@/lib/api/adminBookings'
+import { apiErrorMessage } from '@/lib/api-error'
+import { AdminExtendForm } from './AdminExtendForm'
 import { AnomalyDetailDrawer, AnomaliesTabBadge, AnomaliesView } from './AdminAnomaliesView'
 import { AdminDisputesView, DisputeDetailDrawer, DisputesTabBadge } from './AdminDisputesView'
 
@@ -565,10 +567,6 @@ const refundSchema = z.object({
 const forceCheckoutSchema = z.object({
   reasonText: z.string().min(1, 'Required').max(500),
 })
-const extendSchema = z.object({
-  newCheckOutAt: z.string().min(1, 'Required'),
-  extensionAmountRupees: z.number({ message: 'Enter an amount' }).positive('Enter an amount greater than 0'),
-})
 const flagSchema = z.object({
   flagType: z.enum(FLAG_TYPES),
   flagNotes: z.string().max(500).optional(),
@@ -588,7 +586,6 @@ function ActionDialog({ booking, action, onClose, onSuccess }: {
   const cancelForm = useForm<z.infer<typeof cancelSchema>>({ resolver: zodResolver(cancelSchema), defaultValues: { reasonCategory: 'guest_request', reasonText: '' } })
   const refundForm = useForm<z.infer<typeof refundSchema>>({ resolver: zodResolver(refundSchema), defaultValues: { amountRupees: undefined, reasonCategory: '', reasonText: '' } })
   const forceCheckoutForm = useForm<z.infer<typeof forceCheckoutSchema>>({ resolver: zodResolver(forceCheckoutSchema), defaultValues: { reasonText: '' } })
-  const extendForm = useForm<z.infer<typeof extendSchema>>({ resolver: zodResolver(extendSchema), defaultValues: { newCheckOutAt: '', extensionAmountRupees: undefined } })
   const flagForm = useForm<z.infer<typeof flagSchema>>({ resolver: zodResolver(flagSchema), defaultValues: { flagType: 'suspicious', flagNotes: '' } })
 
   const mutation = useMutation({
@@ -608,13 +605,8 @@ function ActionDialog({ booking, action, onClose, onSuccess }: {
         }
         case 'force-checkout':
           return adminBookingsApi.forceCheckout(booking.id, forceCheckoutForm.getValues())
-        case 'extend': {
-          const values = extendForm.getValues()
-          return adminBookingsApi.extend(booking.id, {
-            newCheckOutAt: new Date(values.newCheckOutAt).toISOString(),
-            extensionAmountPaise: Math.round(values.extensionAmountRupees * 100),
-          })
-        }
+        case 'extend':
+          return null // AdminExtendForm runs its own quote and mutation
         case 'flag':
           return adminBookingsApi.flag(booking.id, flagForm.getValues())
         case 'unflag':
@@ -626,10 +618,7 @@ function ActionDialog({ booking, action, onClose, onSuccess }: {
       onSuccess()
       onClose()
     },
-    onError: (err) => {
-      const message = err instanceof Error ? err.message : 'Action failed'
-      toast.error(message)
-    },
+    onError: (err) => toast.error(apiErrorMessage(err, 'Action failed')),
   })
 
   const remainingPaise = booking.totalAmountPaise - (booking.refundAmountPaise ?? 0)
@@ -760,29 +749,8 @@ function ActionDialog({ booking, action, onClose, onSuccess }: {
 
     case 'extend':
       title = 'Extend booking'
-      description = 'Set a new check-out time and the extension surcharge to charge the guest.'
-      content = (
-        <form className="space-y-3" onSubmit={extendForm.handleSubmit(() => mutation.mutate())}>
-          <label className="text-sm font-semibold text-navy-900">
-            New check-out time
-            <Input type="datetime-local" className="mt-1" {...extendForm.register('newCheckOutAt')} />
-            {extendForm.formState.errors.newCheckOutAt && (
-              <p className="mt-1 text-xs text-error-600">{extendForm.formState.errors.newCheckOutAt.message}</p>
-            )}
-          </label>
-          <label className="text-sm font-semibold text-navy-900">
-            Extension amount (₹)
-            <Input type="number" step="0.01" min={0} className="mt-1" {...extendForm.register('extensionAmountRupees', { valueAsNumber: true })} />
-            {extendForm.formState.errors.extensionAmountRupees && (
-              <p className="mt-1 text-xs text-error-600">{extendForm.formState.errors.extensionAmountRupees.message}</p>
-            )}
-          </label>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" loading={mutation.isPending}>Extend booking</Button>
-          </div>
-        </form>
-      )
+      description = 'Pick the extra hours. The price comes from the hotel’s rates (per hour, capped at the full-day price).'
+      content = <AdminExtendForm booking={booking} onClose={onClose} onSuccess={onSuccess} />
       break
 
     case 'flag':
