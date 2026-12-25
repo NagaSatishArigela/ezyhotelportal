@@ -19,7 +19,7 @@ const STATUS_VARIANT: Record<SupportTicketStatus, BadgeProps['variant']> = {
 const STATUS_LABEL: Record<SupportTicketStatus, string> = {
   open: 'Open', in_progress: 'In progress', resolved: 'Resolved', escalated: 'Escalated',
 }
-const fmt = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
+const fmt = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
 
 function Header({ title, subtitle }: { title: string; subtitle: string }) {
   return (

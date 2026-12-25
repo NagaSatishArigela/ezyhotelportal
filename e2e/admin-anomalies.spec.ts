@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type {
   Anomaly,
   AdminAnomalyListItem,
@@ -305,6 +306,7 @@ async function mockAdminAnomaliesApi(page: Page, anomalies: Anomaly[], bookings:
 }
 
 async function loginAsAdmin(page: Page) {
+  await mockDemoLogin(page)
   await page.route('**/api/admin/properties**', async (route) => {
     await route.fulfill({ json: { items: [], total: 0, page: 1, limit: 20 } })
   })
@@ -312,7 +314,8 @@ async function loginAsAdmin(page: Page) {
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')
-  await page.getByTestId('demo-admin').click()
+  await page.getByTestId('email-input').fill('admin@demo.com')
+  await page.getByTestId('password-input').fill('demo1234')
   await page.getByTestId('login-button').click()
   await expect(page).toHaveURL('/admin/verification', { timeout: 5000 })
 }
@@ -321,7 +324,7 @@ test.describe('Admin — Anomalies tab', () => {
   test.beforeEach(async ({ page }) => {
     await mockAdminAnomaliesApi(page, BASE_ANOMALIES.map((a) => ({ ...a })), BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
     await page.getByRole('button', { name: /Anomalies/ }).click()
   })
 

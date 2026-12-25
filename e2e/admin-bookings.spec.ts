@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type {
   AdminBooking,
   AdminBookingAdminAction,
@@ -110,6 +111,19 @@ async function mockAdminBookingsApi(page: Page, bookings: AdminBooking[]) {
     const method = request.method()
     const url = new URL(request.url())
 
+    const quoteMatch = url.pathname.match(/\/admin\/bookings\/([^/]+)\/extend\/quote$/)
+    if (quoteMatch && method === 'POST') {
+      const hours = Number(((request.postDataJSON() as { hours?: number } | null) ?? {}).hours ?? 1)
+      await route.fulfill({
+        json: {
+          hoursAdded: hours, newTotalHours: 3 + hours,
+          amountPaise: 50000 * hours, gstRatePct: 5, gstPaise: 2500 * hours, totalPaise: 52500 * hours,
+          commissionPaise: 0, capApplied: false, maxHoursAvailable: 6,
+        },
+      })
+      return
+    }
+
     const actionMatch = url.pathname.match(
       /\/admin\/bookings\/([^/]+)\/(void|cancel|refund|force-checkout|extend|flag|unflag)$/
     )
@@ -155,9 +169,9 @@ async function mockAdminBookingsApi(page: Page, bookings: AdminBooking[]) {
           recordAction(id, 'force_checkout', body)
           break
         case 'extend': {
-          const newCheckOutAt = body.newCheckOutAt as string
-          const extensionAmountPaise = body.extensionAmountPaise as number
-          booking.checkOutAt = newCheckOutAt
+          const hours = Number(body.hours ?? 1)
+          const extensionAmountPaise = 52500 * hours
+          booking.checkOutAt = new Date(new Date(booking.checkOutAt).getTime() + hours * 3_600_000).toISOString()
           booking.extensionAmountPaise = (booking.extensionAmountPaise ?? 0) + extensionAmountPaise
           booking.totalAmountPaise += extensionAmountPaise
           recordAction(id, 'extend', body)
@@ -267,6 +281,7 @@ async function mockAdminBookingsApi(page: Page, bookings: AdminBooking[]) {
 }
 
 async function loginAsAdmin(page: Page) {
+  await mockDemoLogin(page)
   // Admin lands on /admin/verification first, which calls the properties queue API —
   // mock it so an unmocked 401 doesn't trigger logout and redirect back to /login.
   await page.route('**/api/admin/properties**', async (route) => {
@@ -276,7 +291,8 @@ async function loginAsAdmin(page: Page) {
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')
-  await page.getByTestId('demo-admin').click()
+  await page.getByTestId('email-input').fill('admin@demo.com')
+  await page.getByTestId('password-input').fill('demo1234')
   await page.getByTestId('login-button').click()
   await expect(page).toHaveURL('/admin/verification', { timeout: 5000 })
 }
@@ -316,7 +332,7 @@ test.describe('Admin — Bookings list', () => {
   test.beforeEach(async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
   })
 
   test('shows KPI strip and bookings table', async ({ page }) => {
@@ -359,7 +375,7 @@ test.describe('Admin — Active now', () => {
   test.beforeEach(async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
   })
 
   test('shows checked-in guests on the Active now tab', async ({ page }) => {
@@ -374,7 +390,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('confirmed booking shows void/cancel/refund/flag actions', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-confirmed').click()
     await expect(page.getByRole('heading', { name: 'PPH-B-00010' })).toBeVisible()
@@ -389,7 +405,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('void flow transitions a confirmed booking to voided and refunds it', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-confirmed').click()
     await page.getByRole('button', { name: 'Void' }).click()
@@ -409,7 +425,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('cancel flow transitions a confirmed booking to cancelled', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-confirmed').click()
     await page.getByRole('button', { name: 'Cancel' }).click()
@@ -423,7 +439,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('refund flow supports partial then full refund with double confirmation', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-confirmed').click()
     await page.getByRole('button', { name: 'Refund' }).click()
@@ -460,7 +476,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('checked-in booking shows refund/force-checkout/extend/flag actions', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-checked-in').click()
     await expect(page.getByRole('heading', { name: 'PPH-B-00011' })).toBeVisible()
@@ -474,7 +490,7 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('force checkout flow transitions a checked-in booking to completed', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-checked-in').click()
     await page.getByRole('button', { name: 'Force checkout' }).click()
@@ -492,24 +508,26 @@ test.describe('Admin — Booking detail drawer & actions', () => {
   test('extend flow updates check-out time and total amount', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     await page.getByTestId('booking-row-b-checked-in').click()
     await page.getByRole('button', { name: 'Extend' }).click()
     await expect(page.getByRole('dialog', { name: 'Extend booking' })).toBeVisible()
 
-    await page.getByLabel('New check-out time').fill('2026-06-14T00:30')
-    await page.getByLabel('Extension amount (₹)').fill('500')
-    await page.getByRole('button', { name: 'Extend booking' }).click()
+    // The server quotes the price for the hours picked; the admin only adds a reason.
+    await page.getByLabel('Extra time').selectOption('1')
+    await expect(page.getByTestId('admin-extend-quote')).toContainText('₹525')
+    await page.getByLabel('Reason (required)').fill('Guest asked at the desk for one more hour')
+    await page.getByRole('button', { name: /^Extend · / }).click()
 
-    await expect(page.getByText('Action completed').last()).toBeVisible({ timeout: 3000 })
-    await expect(page.getByTestId('booking-row-b-checked-in')).toContainText('₹3,332')
+    await expect(page.getByText(/extended by/).last()).toBeVisible({ timeout: 3000 })
+    await expect(page.getByTestId('booking-row-b-checked-in')).toContainText('₹3,357')
   })
 
   test('flag and unflag flow toggles the flagged state', async ({ page }) => {
     await mockAdminBookingsApi(page, BASE_BOOKINGS.map((b) => ({ ...b })))
     await loginAsAdmin(page)
-    await page.goto('/admin/bookings')
+    await goInApp(page, '/admin/bookings')
 
     // Flag an unflagged booking
     await page.getByTestId('booking-row-b-confirmed').click()

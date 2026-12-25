@@ -19,7 +19,7 @@ const STATUS_CONFIG: Record<OnboardingStatus, StatusConfig> = {
   },
   in_progress: {
     label: 'Draft in Progress',
-    description: 'Complete all 6 steps to submit for review.',
+    description: 'Complete all 7 steps to submit for review.',
     icon: Clock, colorClass: 'text-navy-500', bgClass: 'bg-navy-50', borderClass: 'border-navy-200',
   },
   submitted: {

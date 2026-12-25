@@ -1,8 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { requireApproved } from '@/lib/guardHelpers'
-import { OwnerDashboardPage } from '@/pages/owner/portal/OwnerDashboardPage'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
+/** The old owner dashboard is now the Today desk board; keep the URL working. */
 export const Route = createFileRoute('/owner/_portal/dashboard')({
-  beforeLoad: () => requireApproved(),
-  component: OwnerDashboardPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/owner/today', replace: true })
+  },
 })

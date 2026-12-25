@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { OwnerPayoutSummary, OwnerPayoutDetail } from '../src/lib/api/ownerPayouts'
 
 function makeSummary(overrides: Partial<OwnerPayoutSummary> & { id: string }): OwnerPayoutSummary {
@@ -68,19 +69,21 @@ async function mockOwnerPayoutsApi(page: Page) {
 }
 
 async function loginAsOwner(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')
-  await page.getByTestId('demo-approved').click()
+  await page.getByTestId('email-input').fill('approved@demo.com')
+  await page.getByTestId('password-input').fill('demo1234')
   await page.getByTestId('login-button').click()
-  await expect(page).toHaveURL('/owner/dashboard', { timeout: 5000 })
+  await expect(page).toHaveURL('/owner/today', { timeout: 5000 })
 }
 
 test.describe('Owner — Payouts page', () => {
   test.beforeEach(async ({ page }) => {
     await mockOwnerPayoutsApi(page)
     await loginAsOwner(page)
-    await page.goto('/owner/payouts')
+    await goInApp(page, '/owner/payouts')
     await expect(page.getByRole('main').locator('h1')).toHaveText('Payouts')
   })
 
@@ -99,8 +102,8 @@ test.describe('Owner — Payouts page', () => {
 
   test('shows released and pending badges', async ({ page }) => {
     const rows = page.getByTestId('payout-row')
-    await expect(rows.nth(0).getByText('Released')).toBeVisible()
-    await expect(rows.nth(1).getByText('Pending')).toBeVisible()
+    await expect(rows.nth(0).getByText('Paid', { exact: true })).toBeVisible()
+    await expect(rows.nth(1).getByText('Processing', { exact: true })).toBeVisible()
   })
 
   test('detail dialog shows booking breakdown', async ({ page }) => {
@@ -108,7 +111,7 @@ test.describe('Owner — Payouts page', () => {
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Settlement PAY-20260615')).toBeVisible()
+    await expect(dialog.getByText('Payout PAY-20260615')).toBeVisible()
 
     const table = dialog.getByTestId('booking-breakdown-table')
     await expect(table).toBeVisible()

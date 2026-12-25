@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { AdminUser, PlatformStats, PlatformSettings, AdminListResult } from '../src/lib/api/superAdminApi'
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
@@ -118,10 +119,12 @@ async function mockSuperAdminApi(page: Page) {
 }
 
 async function loginAsSuperAdmin(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')
-  await page.getByTestId('demo-superadmin').click()
+  await page.getByTestId('email-input').fill('superadmin@demo.com')
+  await page.getByTestId('password-input').fill('demo1234')
   await page.getByTestId('login-button').click()
   await expect(page).toHaveURL('/super-admin/dashboard', { timeout: 5000 })
 }
@@ -166,6 +169,7 @@ test.describe('Super Admin — Dashboard', () => {
   })
 
   test('non-super-admin cannot access super admin routes', async ({ page }) => {
+    // A full page load drops the in-memory session, so this is a signed-out visitor.
     await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
     await page.goto('/super-admin/dashboard')
     await expect(page).toHaveURL('/login')
@@ -178,7 +182,7 @@ test.describe('Super Admin — Admin Users', () => {
   test.beforeEach(async ({ page }) => {
     await mockSuperAdminApi(page)
     await loginAsSuperAdmin(page)
-    await page.goto('/super-admin/admins')
+    await goInApp(page, '/super-admin/admins')
     await expect(page.getByTestId('super-admin-admins-page')).toBeVisible()
   })
 
@@ -218,6 +222,8 @@ test.describe('Super Admin — Admin Users', () => {
     await page.getByTestId('create-admin-btn').click()
     await page.getByTestId('name-input').fill('New Admin')
     await page.getByTestId('phone-input').fill('9876543210')
+    // An email is required (develop): admins sign in with it.
+    await page.getByTestId('email-input').fill('new.admin@ezyhotels.test')
     await page.getByTestId('confirm-create-btn').click()
     // Toast appears and dialog closes
     await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 3000 })
@@ -245,7 +251,7 @@ test.describe('Super Admin — Settings', () => {
   test.beforeEach(async ({ page }) => {
     await mockSuperAdminApi(page)
     await loginAsSuperAdmin(page)
-    await page.goto('/super-admin/settings')
+    await goInApp(page, '/super-admin/settings')
     await expect(page.getByTestId('super-admin-settings-page')).toBeVisible()
   })
 
@@ -253,7 +259,7 @@ test.describe('Super Admin — Settings', () => {
     await expect(page.getByTestId('commission-pct-input')).toHaveValue('15')
     await expect(page.getByTestId('payout-day-input')).toHaveValue('1')
     await expect(page.getByTestId('min-hours-input')).toHaveValue('1')
-    await expect(page.getByTestId('max-hours-input')).toHaveValue('24')
+    await expect(page.getByTestId('max-stay-days-input')).toHaveValue('7')
     await expect(page.getByTestId('cancellation-window-input')).toHaveValue('24')
   })
 

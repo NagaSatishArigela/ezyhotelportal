@@ -1,8 +1,13 @@
+import { queryClient } from '@/lib/queryClient'
+import { api } from '@/lib/api'
+import { applyPartnerProperties, partnerLandingPath, portalRoleFor } from '@/lib/partner-session'
+import type { PartnerProperty } from '@/types'
 import { useEffect, useRef } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { Loader2, Zap } from 'lucide-react'
 import { useAuthStore } from '@/store/auth.store'
+import { usePropertyStore } from '@/store/property.store'
 import { useOnboardingStore } from '@/store/onboarding.store'
 
 function decodeJwtPayload(token: string): Record<string, unknown> | null {
@@ -74,16 +79,27 @@ export function SSOPage() {
         avatarInitials: initials,
       }
 
+      const headers = { Authorization: `Bearer ${tokens.accessToken}` }
+      const { data: profile } = await api.get<{ id: string; globalRole: string }>('/auth/me', {
+        headers,
+      })
+      if (profile.id !== user.id || profile.globalRole !== 'USER') return fail()
+      const { data: properties } = await api.get<PartnerProperty[]>('/me/properties', { headers })
+      queryClient.clear()
+
       // Fresh onboarding — reset any previous draft then pre-fill Step 1
       reset()
-      setAuth(user, tokens.accessToken, false, tokens.refreshToken)
+      usePropertyStore.getState().reset()
+      const role = portalRoleFor('USER', properties)
+      setAuth({ ...user, role }, tokens.accessToken, false, tokens.refreshToken)
+      applyPartnerProperties(properties)
       saveStepData(1, { phone: ph, email: em })
 
       toast.success("Account created! Let's set up your property.")
-      navigate({ to: '/owner/onboarding/step1' })
+      navigate({ to: partnerLandingPath(useAuthStore.getState().user ?? { ...user, role }) })
     }
 
-    void run()
+    void run().catch(fail)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -96,7 +112,9 @@ export function SSOPage() {
           <Loader2 size={18} className="animate-spin text-primary-600" />
           Setting up your account…
         </div>
-        <p className="text-sm text-navy-400">You'll land on your onboarding wizard in a moment.</p>
+        <p className="text-sm text-navy-400">
+          You'll see your hotels and applications in a moment.
+        </p>
       </div>
     </div>
   )

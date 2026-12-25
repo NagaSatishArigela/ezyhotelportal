@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin } from './support/mock-session'
 import type { AdminPropertyDetail, PropertyQueueItem, PropertyStatus } from '../src/lib/api/adminProperties'
 
 const QUEUE_ITEMS: PropertyQueueItem[] = [
@@ -166,12 +167,14 @@ async function mockAdminPropertiesApi(page: Page) {
 
 test.describe('Admin — Property moderation', () => {
   test.beforeEach(async ({ page }) => {
+    await mockDemoLogin(page)
     await mockAdminPropertiesApi(page)
 
     await page.goto('/login')
     await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
     await page.goto('/login')
-    await page.getByTestId('demo-admin').click()
+    await page.getByTestId('email-input').fill('admin@demo.com')
+    await page.getByTestId('password-input').fill('demo1234')
     await page.getByTestId('login-button').click()
     await expect(page).toHaveURL('/admin/verification', { timeout: 5000 })
   })

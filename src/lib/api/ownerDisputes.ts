@@ -8,6 +8,11 @@ export interface OwnerDisputeListItem {
   category: DisputeCategory
   filedAt: string
   status: DisputeStatus
+  /** When the hotel must answer by (filed + 48 h). Optional until the server list sends it. */
+  hotelResponseDeadline?: string | null
+  /** Guest's description of the problem, when the list includes it. */
+  description?: string | null
+  hotelResponse?: string | null
 }
 
 export interface OwnerDisputeListResult {

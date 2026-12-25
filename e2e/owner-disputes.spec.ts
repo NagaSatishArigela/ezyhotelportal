@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { OwnerDisputeListItem } from '../src/lib/api/ownerDisputes'
 
 const BASE_ITEMS: OwnerDisputeListItem[] = [
@@ -60,19 +61,21 @@ async function mockOwnerDisputesApi(page: Page, items: OwnerDisputeListItem[]) {
 }
 
 async function loginAsOwner(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')
-  await page.getByTestId('demo-approved').click()
+  await page.getByTestId('email-input').fill('approved@demo.com')
+  await page.getByTestId('password-input').fill('demo1234')
   await page.getByTestId('login-button').click()
-  await expect(page).toHaveURL('/owner/dashboard', { timeout: 5000 })
+  await expect(page).toHaveURL('/owner/today', { timeout: 5000 })
 }
 
 test.describe('Owner — Disputes page', () => {
   test.beforeEach(async ({ page }) => {
     await mockOwnerDisputesApi(page, BASE_ITEMS.map((d) => ({ ...d })))
     await loginAsOwner(page)
-    await page.goto('/owner/disputes')
+    await goInApp(page, '/owner/disputes')
   })
 
   test('shows disputes filed against the property', async ({ page }) => {
@@ -83,10 +86,10 @@ test.describe('Owner — Disputes page', () => {
     const row1 = page.getByTestId('owner-dispute-row-d-1')
     await expect(row1).toContainText('DSP-00001')
     await expect(row1).toContainText('PPH-B-00001')
-    await expect(row1).toContainText('Awaiting your response')
+    await expect(row1).toContainText('Waiting for your response')
 
     const row2 = page.getByTestId('owner-dispute-row-d-2')
-    await expect(row2).toContainText('Resolved – hotel favour')
+    await expect(row2).toContainText('Resolved in your favour')
   })
 
   test('respond to a dispute awaiting hotel response', async ({ page }) => {

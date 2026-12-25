@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { AdminPayoutBatch, AdminPayoutItem } from '../src/lib/api/adminPayouts'
 
 function makeBatch(overrides: Partial<AdminPayoutBatch> & { id: string }): AdminPayoutBatch {
@@ -128,10 +129,12 @@ async function mockAdminPayoutsApi(page: Page) {
 }
 
 async function loginAsAdmin(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')
-  await page.getByTestId('demo-admin').click()
+  await page.getByTestId('email-input').fill('admin@demo.com')
+  await page.getByTestId('password-input').fill('demo1234')
   await page.getByTestId('login-button').click()
   await expect(page).toHaveURL('/admin/verification', { timeout: 5000 })
 }
@@ -140,7 +143,7 @@ test.describe('Admin — Payouts page', () => {
   test.beforeEach(async ({ page }) => {
     await mockAdminPayoutsApi(page)
     await loginAsAdmin(page)
-    await page.goto('/admin/payouts')
+    await goInApp(page, '/admin/payouts')
   })
 
   test('shows KPI summary strip', async ({ page }) => {

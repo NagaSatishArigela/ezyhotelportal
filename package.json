@@ -13,8 +13,11 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
+    "test:live": "vitest run -c vitest.live.config.ts",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
+    "e2e:live": "playwright test --project=live --project=live-phone",
+    "seed:live": "node --experimental-strip-types e2e/live/seed.ts",
     "tsr": "tsr generate"
   },
   "dependencies": {
@@ -35,7 +38,6 @@
     "@radix-ui/react-switch": "^1.2.6",
     "@radix-ui/react-tabs": "^1.1.13",
     "@radix-ui/react-tooltip": "^1.2.8",
-    "@rolldown/binding-win32-x64-msvc": "^1.0.0",
     "@tanstack/react-query": "^5.100.9",
     "@tanstack/react-query-devtools": "^5.100.9",
     "@tanstack/react-router": "^1.169.2",
@@ -86,5 +88,8 @@
     "workerDirectory": [
       "public"
     ]
+  },
+  "optionalDependencies": {
+    "@rolldown/binding-win32-x64-msvc": "^1.0.0"
   }
 }

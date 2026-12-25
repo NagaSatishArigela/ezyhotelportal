@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { OwnerNotification, NotificationsListResult } from '../src/lib/api/ownerNotifications'
 
 function makeNotification(overrides: Partial<OwnerNotification> & { id: string }): OwnerNotification {
@@ -58,12 +59,14 @@ async function mockNotificationsApi(page: Page, unreadCount = 2) {
 }
 
 async function loginAsOwner(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')
-  await page.getByTestId('demo-approved').click()
+  await page.getByTestId('email-input').fill('approved@demo.com')
+  await page.getByTestId('password-input').fill('demo1234')
   await page.getByTestId('login-button').click()
-  await expect(page).toHaveURL('/owner/dashboard', { timeout: 5000 })
+  await expect(page).toHaveURL('/owner/today', { timeout: 5000 })
 }
 
 test.describe('Owner — Notification bell', () => {
@@ -118,7 +121,7 @@ test.describe('Owner — Notifications inbox page', () => {
   test.beforeEach(async ({ page }) => {
     await mockNotificationsApi(page)
     await loginAsOwner(page)
-    await page.goto('/owner/notifications')
+    await goInApp(page, '/owner/notifications')
     await expect(page.getByTestId('notifications-page')).toBeVisible({ timeout: 5000 })
   })
 

@@ -1,9 +1,13 @@
+import { DormitorySummary, OtherAccommodationSummary } from '@/components/shared/AccommodationSummary'
+import { PROPERTY_TYPES } from '@/lib/accommodation'
+import { PropertyDetailsSummary } from '@/components/owner/PropertyDetailsSummary'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge, type BadgeProps } from '@/components/ui/badge'
+import { FilePreview } from '@/components/shared/FilePreview'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
@@ -162,7 +166,9 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
         {property && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div><span className="text-navy-500">Type</span><p className="font-semibold text-navy-900">{property.propertyType ?? '—'}</p></div>
+              <div><span className="text-navy-500">Type</span><p className="font-semibold text-navy-900">{PROPERTY_TYPES.find((type) => type.value === property.propertyType)?.label ?? property.propertyType ?? '—'}</p></div>
+              <div><span className="text-navy-500">Office Reception mobile number</span><p className="font-semibold text-navy-900">{property.receptionMobile ?? 'Not provided'}</p></div>
+              <div><span className="text-navy-500">Reception landline number (optional)</span><p className="font-semibold text-navy-900">{property.receptionLandline ?? 'Not provided'}</p></div>
               <div><span className="text-navy-500">Booking policy</span><p className="font-semibold text-navy-900">{property.bookingPolicy ?? '—'}</p></div>
               <div><span className="text-navy-500">Category</span><p className="font-semibold text-navy-900">{property.category ?? '—'}</p></div>
               <div><span className="text-navy-500">Revision count</span><p className="font-semibold text-navy-900">{property.revisionCount} / 3</p></div>
@@ -174,6 +180,10 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
               </div>
             </div>
 
+            {property.propertyType === 'other' && property.otherAccommodation && <OtherAccommodationSummary value={property.otherAccommodation} />}
+            {detail.roomTypes.filter((room) => room.type === 'dorm' && room.dormitory).map((room) => <DormitorySummary key={room.id} value={room.dormitory!} />)}
+
+            <PropertyDetailsSummary propertyType={property.propertyType ?? ''} value={property.propertyDetails} />
             {detail.roomTypes.length > 0 && (
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-navy-500 mb-2">Room types</p>
@@ -212,13 +222,22 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
                   <div><span className="text-navy-500">IFSC</span><p className="font-mono font-semibold text-navy-900">{compliance.ifsc}</p></div>
                   <div><span className="text-navy-500">Account holder</span><p className="font-semibold text-navy-900">{compliance.accountHolderName}</p></div>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Uploaded documents">
                   {compliance.documents.map((doc) => (
-                    <Badge key={doc.type} variant={doc.status === 'verified' ? 'green' : doc.status === 'rejected' ? 'red' : 'amber'}>
-                      {doc.type.replace(/_/g, ' ')} · {doc.status}
-                    </Badge>
+                    <li key={doc.type} className="flex items-center gap-2 rounded-full border border-border px-2 py-1">
+                      <Badge variant={doc.status === 'verified' ? 'green' : doc.status === 'rejected' ? 'red' : 'amber'}>
+                        {doc.type.replace(/_/g, ' ')} · {doc.status}
+                      </Badge>
+                      {doc.url && (
+                        <FilePreview
+                          src={doc.url}
+                          name={doc.type.replace(/_/g, ' ')}
+                          isPdf={/\.pdf(?:[?#]|$)/i.test(doc.url)}
+                        />
+                      )}
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             ) : (
               <p className="text-sm text-navy-500">Compliance details not submitted.</p>
@@ -316,8 +335,12 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
   )
 }
 
-export function AdminVerificationPage() {
-  const [status, setStatus] = useState<PropertyStatus>('pending_review')
+export function AdminVerificationPage({
+  initialStatus = 'pending_review',
+  title = 'Property moderation',
+  subtitle = 'Review onboarding submissions, approve, reject, or request changes.',
+}: { initialStatus?: PropertyStatus; title?: string; subtitle?: string } = {}) {
+  const [status, setStatus] = useState<PropertyStatus>(initialStatus)
   const [reviewingId, setReviewingId] = useState<string | null>(null)
 
   const { data, isLoading } = useQuery({
@@ -327,7 +350,7 @@ export function AdminVerificationPage() {
 
   return (
     <div className="space-y-6">
-      <AdminHeader title="Property moderation" subtitle="Review onboarding submissions, approve, reject, or request changes." />
+      <AdminHeader title={title} subtitle={subtitle} />
 
       <Tabs value={status} onValueChange={(value) => setStatus(value as PropertyStatus)}>
         <TabsList className="border-border">

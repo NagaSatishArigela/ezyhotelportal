@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin, goInApp } from './support/mock-session'
 import type { ReviewListItem, PropertyRatingSummary } from '../src/lib/api/ownerReviews'
 
 const replyWindowEnd = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString()
@@ -133,24 +134,28 @@ async function mockOwnerReviewsApi(page: Page, reviews: ReviewListItem[]) {
 }
 
 async function loginAsOwner(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')
-  await page.getByTestId('demo-approved').click()
+  await page.getByTestId('email-input').fill('approved@demo.com')
+  await page.getByTestId('password-input').fill('demo1234')
   await page.getByTestId('login-button').click()
-  await expect(page).toHaveURL('/owner/dashboard', { timeout: 5000 })
+  await expect(page).toHaveURL('/owner/today', { timeout: 5000 })
 }
 
 test.describe('Owner — Reviews page', () => {
   test.beforeEach(async ({ page }) => {
     await mockOwnerReviewsApi(page, BASE_REVIEWS.map((r) => ({ ...r })))
     await loginAsOwner(page)
-    await page.goto('/owner/reviews')
+    await goInApp(page, '/owner/reviews')
     await expect(page.getByRole('main').locator('h1')).toHaveText('Reviews')
+    // The page opens on "Needs a reply"; these checks cover every review.
+    await page.getByRole('button', { name: 'All reviews' }).click()
   })
 
   test('shows rating summary card with real data', async ({ page }) => {
-    await expect(page.getByText('4.2', { exact: true })).toBeVisible()
+    await expect(page.getByText('4.2', { exact: true }).first()).toBeVisible()
     await expect(page.getByText('8 reviews')).toBeVisible()
     await expect(page.getByText('Cleanliness')).toBeVisible()
   })
@@ -158,7 +163,7 @@ test.describe('Owner — Reviews page', () => {
   test('lists published and flagged reviews', async ({ page }) => {
     const rows = page.getByTestId('review-row')
     await expect(rows).toHaveCount(3)
-    await expect(rows.nth(0).getByText('Priya Menon')).toBeVisible()
+    await expect(rows.nth(0).getByText('Priya Menon', { exact: true })).toBeVisible()
     await expect(rows.nth(0).getByText('Published')).toBeVisible()
     await expect(rows.nth(2).getByText('Flagged')).toBeVisible()
   })
@@ -172,19 +177,13 @@ test.describe('Owner — Reviews page', () => {
     await expect(rows.nth(2).getByTestId('reply-btn')).not.toBeVisible()
   })
 
-  test('submits reply via dialog and updates row', async ({ page }) => {
+  test('posts an inline reply draft and updates row', async ({ page }) => {
     const firstRow = page.getByTestId('review-row').nth(0)
+    await firstRow.getByRole('textbox').fill('Thank you for your kind words!')
     await firstRow.getByTestId('reply-btn').click()
 
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-    await expect(dialog.getByText('Reply to review')).toBeVisible()
-
-    await dialog.getByRole('textbox').fill('Thank you for your kind words!')
-    await dialog.getByRole('button', { name: 'Post reply' }).click()
-
-    await expect(dialog).not.toBeVisible()
     await expect(firstRow.getByText('Thank you for your kind words!')).toBeVisible()
+    await expect(firstRow.getByTestId('reply-btn')).not.toBeVisible()
   })
 
   test('shows existing reply in row without Reply button', async ({ page }) => {

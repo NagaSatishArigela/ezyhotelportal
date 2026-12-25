@@ -1,8 +1,13 @@
 import { http, HttpResponse } from 'msw'
+import { deskBooking, deskExtensionQuote, deskTodayFixture, freeRoomsFixture } from './desk-fixtures'
+import { ownerHandlers } from './owner-handlers'
+
+const DESK = '/api/owner/properties/:pid'
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 
 export const handlers = [
+  http.post('/api/auth/logout', () => HttpResponse.json({ message: 'Logged out successfully' })),
   http.post('/api/auth/login', async ({ request }) => {
     const { email } = await request.json() as { email: string; password: string }
     const users: Record<string, object> = {
@@ -185,4 +190,70 @@ export const handlers = [
     const body = await request.json()
     return HttpResponse.json({ ...(body as object), updatedAt: new Date().toISOString() })
   }),
+
+  // ── Partner properties + front desk (M11) ─────────────────────────────────
+
+  http.get('/api/me/properties', () => HttpResponse.json([
+    { id: 'prop-live', name: 'Sample Property', city: 'Hyderabad', status: 'approved', role: 'OWNER', submissionRef: 'PPH-2026-00010', isActive: true },
+  ])),
+  http.get(`${DESK}/desk/today`, () => HttpResponse.json(deskTodayFixture())),
+  http.get(`${DESK}/desk/search`, () => HttpResponse.json([deskBooking()])),
+  http.post(`${DESK}/desk/scan`, () => HttpResponse.json({ booking: deskBooking() })),
+  http.get(`${DESK}/desk/free-rooms`, () => HttpResponse.json(freeRoomsFixture)),
+  http.post(`${DESK}/desk/walk-ins`, async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>
+    return HttpResponse.json(deskBooking({ id: 'bk-walk', source: 'walk_in', status: 'checked_in', guestName: String(body.guestName), roomNumber: String(body.roomNumber) }))
+  }),
+  http.get(`${DESK}/desk/timeline`, ({ request }) => {
+    const date = new URL(request.url).searchParams.get('date') ?? '2026-12-06'
+    return HttpResponse.json({ date, window: { from: `${date}T00:30:00.000Z`, to: `${date}T00:30:00.000Z` }, roomTypes: [] })
+  }),
+  http.get(`${DESK}/desk/handover`, () => HttpResponse.json({
+    latest: null, myActions: [], since: new Date(Date.now() - 4 * 3_600_000).toISOString(),
+    shiftTotals: { cashPaise: 252000, upiPaise: 126000, cardPaise: 0 },
+  })),
+  http.post(`${DESK}/desk/handover`, async ({ request }) => {
+    const { text } = (await request.json()) as { text: string }
+    return HttpResponse.json({ id: 'ho-1', fromUserId: 'u1', fromName: 'Suresh M', text, cashPaise: 0, upiPaise: 0, cardPaise: 0, acknowledgedByUserId: null, acknowledgedByName: null, acknowledgedAt: null, createdAt: new Date().toISOString() })
+  }),
+  http.post(`${DESK}/desk/handover/:id/ack`, () => HttpResponse.json({ ok: true })),
+  http.get(`${DESK}/desk/day-close`, ({ request }) => HttpResponse.json({
+    date: new URL(request.url).searchParams.get('date'), closed: false, closedBy: null, closedAt: null,
+    totals: { checkIns: 0, checkOuts: 0, noShows: 0, walkIns: 0, cancellations: 0, deskCashPaise: 0, deskUpiPaise: 0, deskCardPaise: 0, appRevenuePaise: null },
+    openItems: { inHouse: 0, overdue: 0, formCPending: 0 },
+  })),
+  http.post(`${DESK}/desk/day-close`, () => HttpResponse.json({ closed: true })),
+  http.get(`${DESK}/desk/guest-register`, () => HttpResponse.json([])),
+  http.get(`${DESK}/bookings`, () => HttpResponse.json({ items: [deskBooking()], total: 1, page: 1, limit: 100 })),
+  http.get(`${DESK}/bookings/:id`, () => HttpResponse.json({ ...deskBooking(), notes: [], activity: [], extensions: [], deskPayments: [] })),
+  http.post(`${DESK}/bookings/:id/check-in`, () => HttpResponse.json(deskBooking({ status: 'checked_in', roomNumber: '104' }))),
+  http.post(`${DESK}/bookings/:id/check-out`, () => HttpResponse.json(deskBooking({ status: 'completed' }))),
+  http.post(`${DESK}/bookings/:id/no-show`, () => HttpResponse.json(deskBooking({ status: 'no_show' }))),
+  http.post(`${DESK}/bookings/:id/reinstate`, () => HttpResponse.json(deskBooking())),
+  http.post(`${DESK}/bookings/:id/cancel`, () => HttpResponse.json(deskBooking({ status: 'cancelled' }))),
+  http.post(`${DESK}/bookings/:id/notes`, () => HttpResponse.json({ id: 'n1', category: 'complaint', text: 'x', byName: 'Suresh M', createdAt: new Date().toISOString() })),
+  http.patch(`${DESK}/bookings/:id/form-c`, () => HttpResponse.json(deskBooking({ formCStatus: 'filed' }))),
+  http.post(`${DESK}/bookings/:id/extend/quote`, async ({ request }) => {
+    const { hours } = (await request.json()) as { hours: number }
+    return HttpResponse.json(deskExtensionQuote(hours))
+  }),
+  http.post(`${DESK}/bookings/:id/extend`, async ({ request }) => {
+    const { hours, payment } = (await request.json()) as { hours: number; payment: { method: string; reference?: string } }
+    const quote = deskExtensionQuote(hours)
+    return HttpResponse.json({
+      booking: deskBooking({ status: 'checked_in', roomNumber: '101', checkOutAt: quote.newCheckOutAt, durationHours: quote.newTotalHours }),
+      extension: { id: 'ext-1', oldCheckOutAt: new Date().toISOString(), newCheckOutAt: quote.newCheckOutAt, hoursAdded: hours, amountPaise: quote.amountPaise, gstPaise: quote.gstPaise, actor: 'Suresh M', createdAt: new Date().toISOString() },
+      deskPayment: { id: 'dp-1', method: payment.method, amountPaise: quote.totalPaise, reference: payment.reference ?? null, takenByName: 'Suresh M', createdAt: new Date().toISOString() },
+      quote,
+    })
+  }),
+  http.post(`${DESK}/bookings/:id/collect`, async ({ request }) => {
+    const { method, reference } = (await request.json()) as { method: string; reference?: string }
+    return HttpResponse.json({
+      booking: deskBooking({ status: 'checked_in', amountDuePaise: 0 }),
+      deskPayment: { id: 'dp-2', method, amountPaise: 42000, reference: reference ?? null, takenByName: 'Suresh M', createdAt: new Date().toISOString() },
+    })
+  }),
+  http.patch(`${DESK}/rooms/:roomId/out-of-order`, () => HttpResponse.json({ ok: true })),
+  ...ownerHandlers,
 ]
