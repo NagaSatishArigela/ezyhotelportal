@@ -13,6 +13,7 @@ import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { CLEANING_BUFFER_OPTIONS, MIN_STAY_OPTIONS, bufferTradeoffNote } from '@/lib/pricing-rules'
 import { receptionContactSchema, type ReceptionContact } from '@/lib/reception-contact'
 import { MIN_AGES, settingsSchema, settingsToForm, settingsToPayload, type SettingsForm } from '@/lib/owner-settings-form'
+import { FestivalPricesPanel } from './FestivalPricesPanel'
 import { ErrorBlock, LoadingBlock, NoPropertyNotice, OwnerOnlyNotice, PageHeader, Panel, PanelTitle } from './owner-ui'
 
 type CheckRowProps = { id: string; label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>
@@ -244,6 +245,7 @@ export function OwnerSettingsPage() {
           : <>
             <ReceptionContactPanel propertyId={propertyId} settings={data} />
             <SettingsFormView propertyId={propertyId} settings={data} />
+            <FestivalPricesPanel propertyId={propertyId} />
           </>}
     </div>
   )
