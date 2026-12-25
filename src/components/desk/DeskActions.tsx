@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useActiveProperty } from '@/hooks/useActiveProperty'
@@ -7,7 +7,7 @@ import { deskApi, deskKeys, type DeskBooking } from '@/lib/api/desk'
 import { apiErrorCode, apiErrorMessage } from '@/lib/api-error'
 import { formatDuration, formatISTTimeSmart } from '@/lib/ist'
 import { needsEarlyCheckoutConfirm, nextAction, timeLeftMs } from '@/lib/desk/status'
-import type { InHouseRoom } from '@/lib/desk/validation'
+import { DeskActionsContext, useInHouseRooms, type DeskActionsApi } from './desk-actions-context'
 import { CheckInModal } from './CheckInModal'
 import { DeskDialog } from './DeskUi'
 import { ExtendModal } from './ExtendModal'
@@ -26,44 +26,6 @@ type Modal =
   | { kind: 'note'; booking: DeskBooking }
   | { kind: 'formc'; target: FormCTarget }
   | { kind: 'extend'; booking: DeskBooking }
-
-export interface DeskActionsApi {
-  openScan: () => void
-  openWalkIn: () => void
-  startCheckIn: (b: DeskBooking, qrCode?: string) => void
-  checkOut: (b: DeskBooking) => void
-  markNoShow: (b: DeskBooking) => void
-  reinstate: (b: DeskBooking) => void
-  cancelRefund: (b: DeskBooking) => void
-  addNote: (b: DeskBooking) => void
-  recordFormC: (t: FormCTarget) => void
-  extendStay: (b: DeskBooking) => void
-  /** Run the booking's next action (Check in / Check out / Reinstate / Call guest). */
-  runNext: (b: DeskBooking) => void
-  checkingOutId: string | null
-}
-
-const Ctx = createContext<DeskActionsApi | null>(null)
-
-export function useDeskActions(): DeskActionsApi {
-  const v = useContext(Ctx)
-  if (!v) throw new Error('useDeskActions must be used inside <DeskActionsProvider>')
-  return v
-}
-
-/** Rooms in use now, from the desk's today view (used to stop double-giving a room number). */
-export function useInHouseRooms(propertyId: string | null): InHouseRoom[] {
-  const { data } = useQuery({
-    queryKey: deskKeys.today(propertyId),
-    queryFn: () => deskApi.today(propertyId as string),
-    enabled: !!propertyId,
-    refetchInterval: 60_000,
-  })
-  return useMemo(
-    () => (data?.inHouse ?? []).filter((b) => !!b.roomNumber).map((b) => ({ roomNumber: b.roomNumber as string, guestName: b.guestName })),
-    [data],
-  )
-}
 
 export function DeskActionsProvider({ children }: { children: React.ReactNode }) {
   const { propertyId, isLive } = useActiveProperty()
@@ -133,7 +95,7 @@ export function DeskActionsProvider({ children }: { children: React.ReactNode })
   const onOpenChange = (open: boolean) => { if (!open) close() }
 
   return (
-    <Ctx.Provider value={api}>
+    <DeskActionsContext.Provider value={api}>
       {children}
       {propertyId && (
         <>
@@ -177,6 +139,6 @@ export function DeskActionsProvider({ children }: { children: React.ReactNode })
           )}
         </>
       )}
-    </Ctx.Provider>
+    </DeskActionsContext.Provider>
   )
 }

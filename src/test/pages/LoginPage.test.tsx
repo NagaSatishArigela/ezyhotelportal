@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LoginPage } from '@/pages/auth/LoginPage'
-import * as authMock from '@/modules/auth/mocks/api'
+import * as portalApi from '@/lib/portal-api'
+import type { PortalLoginResult } from '@/lib/portal-api'
 
 // ── Minimal router + query wrapper ──────────────────────────
 const mockNavigate = vi.fn()
@@ -23,6 +24,17 @@ vi.mock('@/store/auth.store', () => ({
     selector({ setAuth: vi.fn() }),
 }))
 
+vi.mock('@/lib/portal-api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/portal-api')>()
+  return { ...actual, portalLogin: vi.fn() }
+})
+
+const loginMock = vi.mocked(portalApi.portalLogin)
+
+function loginResult(user: PortalLoginResult['user']): PortalLoginResult {
+  return { user, token: 'mock.token', refreshToken: 'mock.refresh', properties: null }
+}
+
 function renderLogin() {
   return render(<LoginPage />)
 }
@@ -30,7 +42,7 @@ function renderLogin() {
 describe('LoginPage', () => {
   beforeEach(() => {
     mockNavigate.mockClear()
-    vi.restoreAllMocks()
+    loginMock.mockReset()
   })
 
   it('renders email, password, and submit button', () => {
@@ -82,31 +94,25 @@ describe('LoginPage', () => {
     expect((screen.getByTestId('email-input') as HTMLInputElement).value).toBe('owner@demo.com')
   })
 
-  it('calls authApi.login with correct credentials', async () => {
+  it('calls portalLogin with correct credentials', async () => {
     const user = userEvent.setup()
-    const loginSpy = vi.spyOn(authMock.authApi, 'login').mockResolvedValueOnce({
-      user: {
-        id: 'u1', name: 'Ravi Sharma', email: 'owner@demo.com', phone: '', role: 'owner',
-        avatarInitials: 'RS', onboardingStatus: 'in_progress', onboardingStep: 1,
-      },
-      token: 'mock.token',
-    })
+    loginMock.mockResolvedValueOnce(loginResult({
+      id: 'u1', name: 'Ravi Sharma', email: 'owner@demo.com', phone: '', role: 'owner',
+      avatarInitials: 'RS', onboardingStatus: 'in_progress', onboardingStep: 1,
+    }))
     renderLogin()
     await user.type(screen.getByTestId('email-input'), 'owner@demo.com')
     await user.type(screen.getByTestId('password-input'), 'demo1234')
     await user.click(screen.getByTestId('login-button'))
-    await waitFor(() => expect(loginSpy).toHaveBeenCalledWith('owner@demo.com', 'demo1234'))
+    await waitFor(() => expect(loginMock).toHaveBeenCalledWith('owner@demo.com', 'demo1234'))
   })
 
   it('navigates to onboarding on owner in-progress login', async () => {
     const user = userEvent.setup()
-    vi.spyOn(authMock.authApi, 'login').mockResolvedValueOnce({
-      user: {
-        id: 'u1', name: 'Ravi Sharma', email: 'owner@demo.com', phone: '', role: 'owner',
-        avatarInitials: 'RS', onboardingStatus: 'in_progress', onboardingStep: 1,
-      },
-      token: 'mock.token',
-    })
+    loginMock.mockResolvedValueOnce(loginResult({
+      id: 'u1', name: 'Ravi Sharma', email: 'owner@demo.com', phone: '', role: 'owner',
+      avatarInitials: 'RS', onboardingStatus: 'in_progress', onboardingStep: 1,
+    }))
     renderLogin()
     await user.type(screen.getByTestId('email-input'), 'owner@demo.com')
     await user.type(screen.getByTestId('password-input'), 'demo1234')
@@ -118,13 +124,10 @@ describe('LoginPage', () => {
 
   it('navigates to admin on admin login', async () => {
     const user = userEvent.setup()
-    vi.spyOn(authMock.authApi, 'login').mockResolvedValueOnce({
-      user: {
-        id: 'u2', name: 'Ankit Verma', email: 'admin@demo.com', phone: '', role: 'admin',
-        avatarInitials: 'AV',
-      },
-      token: 'mock.token',
-    })
+    loginMock.mockResolvedValueOnce(loginResult({
+      id: 'u2', name: 'Ankit Verma', email: 'admin@demo.com', phone: '', role: 'admin',
+      avatarInitials: 'AV',
+    }))
     renderLogin()
     await user.type(screen.getByTestId('email-input'), 'admin@demo.com')
     await user.type(screen.getByTestId('password-input'), 'demo1234')
@@ -136,7 +139,7 @@ describe('LoginPage', () => {
 
   it('shows error toast on wrong credentials', async () => {
     const user = userEvent.setup()
-    vi.spyOn(authMock.authApi, 'login').mockRejectedValueOnce(new Error('Invalid email or password.'))
+    loginMock.mockRejectedValueOnce(new Error('Invalid email or password.'))
     renderLogin()
     await user.type(screen.getByTestId('email-input'), 'wrong@test.com')
     await user.type(screen.getByTestId('password-input'), 'wrongpass')

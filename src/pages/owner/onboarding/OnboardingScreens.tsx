@@ -77,7 +77,7 @@ function useOnboardingAutoSave(step: number, validate?: () => Promise<boolean>) 
       await saveOnboardingStep(draftId, serverStep, payload)
       lastSavedSignature.set(key, sig)
     }
-  }, [step, setDraftId])
+  }, [setDraftId])
 
   const result = useAutoSave({ step, saveFn })
 
@@ -104,6 +104,18 @@ function useOnboardingAutoSave(step: number, validate?: () => Promise<boolean>) 
   }, [setOnBeforeNext])
 
   return result
+}
+
+/**
+ * Push a screen's values to autosave whenever their content changes. Compares
+ * by JSON so a fresh object with the same values (RHF `watch()` returns a new
+ * object every render) doesn't trigger a save.
+ */
+function useSaveOnChange(payload: Record<string, unknown>, triggerSave: (data: Record<string, unknown>) => void) {
+  const key = JSON.stringify(payload)
+  const latest = useRef(payload)
+  useEffect(() => { latest.current = payload })
+  useEffect(() => { triggerSave(latest.current) }, [key, triggerSave])
 }
 
 // ── Shared helpers ─────────────────────────────────────────────────────────
@@ -197,7 +209,7 @@ export function Step1PropertyDetails() {
   const values = watch()
   const { triggerSave } = useOnboardingAutoSave(1, () => trigger())
 
-  useEffect(() => { triggerSave(values as Record<string, unknown>) }, [JSON.stringify(values)])
+  useSaveOnChange(values as Record<string, unknown>, triggerSave)
 
   const category = watch('propertyCategory')
 
@@ -352,7 +364,7 @@ export function Step2RoomsPricing() {
 
   const values = watch()
   const { triggerSave } = useOnboardingAutoSave(2, () => trigger())
-  useEffect(() => { triggerSave(values as Record<string, unknown>) }, [JSON.stringify(values)])
+  useSaveOnChange(values as Record<string, unknown>, triggerSave)
 
   const [pincodeLoading, setPincodeLoading] = useState(false)
   const amenities = watch('amenities')
@@ -626,9 +638,7 @@ export function Step3Policies() {
 
   const { triggerSave } = useOnboardingAutoSave(3, validate)
 
-  useEffect(() => {
-    triggerSave({ reviewerNotes, photos })
-  }, [reviewerNotes, JSON.stringify(photos)])
+  useSaveOnChange({ reviewerNotes, photos }, triggerSave)
 
   const addFiles = async (category: PhotoCategory, files: FileList | null) => {
     if (!files || files.length === 0 || uploadBusy.current) return
@@ -1067,9 +1077,7 @@ export function Step4LegalTax() {
     return base && seatingOk
   })
 
-  useEffect(() => {
-    triggerSave({ rooms, smartPricing, seatingCapacity, houseRules } as Record<string, unknown>)
-  }, [JSON.stringify(rooms), smartPricing, seatingCapacity, JSON.stringify(houseRules)])
+  useSaveOnChange({ rooms, smartPricing, seatingCapacity, houseRules } as Record<string, unknown>, triggerSave)
 
   const minStay = normaliseMinStay(step2Data?.minBookingHours)
   const freeTypes = ROOM_TYPE_ORDER.filter((t) => !rooms.some((r) => r.type === t))
@@ -1286,7 +1294,8 @@ export function Step5Documents() {
   // Server-ready documents array (docId already resolved to DocumentType).
   const documents: DocValue[] = DOCS.filter((d) => urls[d.id]).map((d) => ({ type: d.type, url: urls[d.id] }))
 
-  const validate = useCallback(async () => {
+  // Read through a ref by the autosave hook, so a fresh function each render is fine.
+  const validate = async () => {
     if (pendingUploads.current.size) { toast.error('Wait for document uploads to finish.'); return false }
     const result = docsGateSchema.safeParse(documents)
     if (!result.success) {
@@ -1294,12 +1303,10 @@ export function Step5Documents() {
       return false
     }
     return true
-  }, [JSON.stringify(documents)])
+  }
 
   const { triggerSave } = useOnboardingAutoSave(5, validate)
-  useEffect(() => {
-    triggerSave({ docUrls: urls, documents })
-  }, [JSON.stringify(urls)])
+  useSaveOnChange({ docUrls: urls, documents }, triggerSave)
 
   const required = DOCS.filter((d) => d.required)
   const uploaded = required.filter((d) => urls[d.id])
@@ -1388,7 +1395,7 @@ export function Step6BankAccount() {
 
   const values = watch()
   const { triggerSave } = useOnboardingAutoSave(6, () => trigger())
-  useEffect(() => { triggerSave(values as Record<string, unknown>) }, [JSON.stringify(values)])
+  useSaveOnChange(values as Record<string, unknown>, triggerSave)
 
   const [ifscStatus, setIfscStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle')
   const [bankBranch, setBankBranch] = useState('')

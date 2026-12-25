@@ -55,9 +55,3 @@ export function GuestIdFields<T extends FieldValues>({ register, foreign, requir
     </>
   )
 }
-
-/** The value sent as `nationality`: "Indian", the passport country, or "Foreign national". */
-export function nationalityValue(nationality: string, country?: string): string {
-  if (nationality === INDIAN) return INDIAN
-  return country?.trim() || 'Foreign national'
-}

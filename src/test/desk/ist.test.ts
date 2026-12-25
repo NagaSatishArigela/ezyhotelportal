@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { istDateString, formatISTClock, formatISTTime, istToISO, addDays, stayLabel } from '@/lib/ist'
-import { defaultAvailabilityDate } from '@/pages/desk/AvailabilityPage'
+import { defaultAvailabilityDate } from '@/lib/desk/timeline'
 
 describe('IST dates', () => {
   afterEach(() => vi.useRealTimers())

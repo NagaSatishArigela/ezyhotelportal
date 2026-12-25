@@ -10,7 +10,8 @@ import { isPaid } from '@/lib/desk/status'
 import { formatISTTime } from '@/lib/ist'
 import { validateCheckIn, type InHouseRoom } from '@/lib/desk/validation'
 import { DeskDialog, Field, deskInputClass } from './DeskUi'
-import { GuestIdFields, nationalityValue } from './GuestIdFields'
+import { GuestIdFields } from './GuestIdFields'
+import { nationalityValue } from '@/lib/desk/labels'
 
 interface CheckInForm {
   roomNumber: string

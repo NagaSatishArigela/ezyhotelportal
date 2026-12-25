@@ -1,3 +1,4 @@
+import { istDateString } from '@/lib/ist'
 import type { TimelineBooking } from '@/lib/api/desk'
 import { CHECKIN_OPENS_MIN, CHECKOUT_GRACE_MIN } from './status'
 
@@ -64,4 +65,9 @@ export function placeBars(bookings: TimelineBooking[], from: string, to: string)
       return { booking: b, lane, leftPct: left, widthPct: Math.max(pct(e) - left, 1.5), bufferPct: Math.max(pct(u) - pct(e), 0) }
     })
   return { bars, lanes: Math.max(lanes.length, 1) }
+}
+
+/** The availability page opens on today's date in India, whatever the PC's clock zone. */
+export function defaultAvailabilityDate(now: Date = new Date()): string {
+  return istDateString(now)
 }

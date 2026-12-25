@@ -1,5 +1,6 @@
 import type { DeskBooking } from '@/lib/api/desk'
 import { formatDuration, formatISTTime } from '@/lib/ist'
+import { paymentMethodLabel } from './labels'
 
 // Desk status rules, ported from the partner UX prototype (stLabel / stPill /
 // nextAct) and the M11 contract. Pure functions of a booking and "now" so the
@@ -145,4 +146,11 @@ export function timeLeftMs(b: B, now: Date | number): number {
 /** Early check-out needs a confirm when more than the grace remains (server returns 409 early_checkout). */
 export function needsEarlyCheckoutConfirm(b: B, now: Date | number): boolean {
   return b.status === 'checked_in' && timeLeftMs(b, now) > CHECKOUT_GRACE_MIN * MIN
+}
+
+/** How the booking was paid, as shown in the bookings list. */
+export function paymentLine(b: DeskBooking): string {
+  if (b.source === 'walk_in') return b.paymentMethod ? `${paymentMethodLabel(b.paymentMethod)} at desk` : 'Paid at desk'
+  if (b.paymentStatus === 'refunded') return 'Refunded'
+  return isPaid(b) ? 'Paid in app' : 'Unpaid'
 }

@@ -10,14 +10,9 @@ import { DeskDialog, Field, Panel, SectionLabel, deskInputClass, nativeSelectCla
 import { deskApi, deskKeys, type TimelineRoomType } from '@/lib/api/desk'
 import { apiErrorMessage } from '@/lib/api-error'
 import { hoursOptionLabel, inr, roomTypeLabel } from '@/lib/desk/labels'
-import { BAR_CLASS, BAR_LABEL, barLook, placeBars, type BarLook } from '@/lib/desk/timeline'
+import { BAR_CLASS, BAR_LABEL, barLook, defaultAvailabilityDate, placeBars, type BarLook } from '@/lib/desk/timeline'
 import { addDays, formatISTDay, formatISTTime, istDateString, istToISO } from '@/lib/ist'
 import { cn } from '@/lib/utils'
-
-/** The availability page opens on today's date in India, whatever the PC's clock zone. */
-export function defaultAvailabilityDate(now: Date = new Date()): string {
-  return istDateString(now)
-}
 
 const HOUR = 3_600_000
 const LEGEND: BarLook[] = ['due_now', 'arriving_later', 'in_house', 'overdue', 'unpaid', 'no_show', 'checked_out']

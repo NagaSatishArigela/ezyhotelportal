@@ -8,7 +8,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { DeskActionsProvider, useDeskActions } from '@/components/desk/DeskActions'
+import { DeskActionsProvider } from '@/components/desk/DeskActions'
+import { useDeskActions } from '@/components/desk/desk-actions-context'
 import { StatusPill } from '@/components/desk/DeskUi'
 import { useActiveProperty } from '@/hooks/useActiveProperty'
 import { useAuth } from '@/hooks/useAuth'

@@ -77,3 +77,9 @@ export function stayHourOptions(minHours: number, maxHours = 168): number[] {
   for (let d = 2; d * 24 <= maxHours; d++) out.push(d * 24)
   return out
 }
+
+/** The value sent as `nationality`: "Indian", the passport country, or "Foreign national". */
+export function nationalityValue(nationality: string, country?: string): string {
+  if (nationality === INDIAN) return INDIAN
+  return country?.trim() || 'Foreign national'
+}

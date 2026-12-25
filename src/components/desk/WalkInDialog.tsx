@@ -10,7 +10,8 @@ import { istDateString } from '@/lib/ist'
 import { cn } from '@/lib/utils'
 import { normalisePhone, validateWalkIn, type InHouseRoom } from '@/lib/desk/validation'
 import { DeskDialog, Field, deskInputClass, nativeSelectClass } from './DeskUi'
-import { GuestIdFields, nationalityValue } from './GuestIdFields'
+import { GuestIdFields } from './GuestIdFields'
+import { nationalityValue } from '@/lib/desk/labels'
 import { PaymentMethodFields } from './PaymentMethodFields'
 
 interface WalkInForm {

@@ -4,12 +4,12 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { Input } from '@/components/ui/input'
 import { useActiveProperty } from '@/hooks/useActiveProperty'
 import { useNow } from '@/hooks/useNow'
-import { useDeskActions } from '@/components/desk/DeskActions'
+import { useDeskActions } from '@/components/desk/desk-actions-context'
 import { ActionButton, Panel, StatusPill, WalkInBadge, deskInputClass, nativeSelectClass } from '@/components/desk/DeskUi'
 import { deskApi, deskKeys, type BookingSource, type DeskBooking } from '@/lib/api/desk'
 import { apiErrorMessage } from '@/lib/api-error'
-import { inr, maskedPhone, paymentMethodLabel, roomTypeLabel } from '@/lib/desk/labels'
-import { isDue, isPaid, nextAction } from '@/lib/desk/status'
+import { inr, maskedPhone, roomTypeLabel } from '@/lib/desk/labels'
+import { isDue, nextAction, paymentLine } from '@/lib/desk/status'
 import { formatISTTime, istDateString, stayLabel } from '@/lib/ist'
 import { cn } from '@/lib/utils'
 
@@ -22,12 +22,6 @@ const TABS: { key: TabKey; label: string; test: (b: DeskBooking) => boolean }[] 
   { key: 'x', label: 'No-show & cancelled', test: (b) => b.status === 'no_show' || b.status === 'cancelled' || b.status === 'voided' },
 ]
 const PAGE_SIZE = 100
-
-export function paymentLine(b: DeskBooking): string {
-  if (b.source === 'walk_in') return b.paymentMethod ? `${paymentMethodLabel(b.paymentMethod)} at desk` : 'Paid at desk'
-  if (b.paymentStatus === 'refunded') return 'Refunded'
-  return isPaid(b) ? 'Paid in app' : 'Unpaid'
-}
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value)
