@@ -3,9 +3,10 @@ import { useForm } from 'react-hook-form'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
-import { deskApi, deskKeys, type DeskBooking, type GuestIdType } from '@/lib/api/desk'
+import { deskApi, type DeskBooking, type GuestIdType } from '@/lib/api/desk'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { apiErrorMessage } from '@/lib/api-error'
-import { INDIAN, inr, roomTypeLabel } from '@/lib/desk/labels'
+import { INDIAN, OTHER_COUNTRY, inrOrDash, roomTypeLabel } from '@/lib/desk/labels'
 import { isPaid } from '@/lib/desk/status'
 import { formatISTTime } from '@/lib/ist'
 import { validateCheckIn, type InHouseRoom } from '@/lib/desk/validation'
@@ -30,6 +31,7 @@ export interface CheckInModalProps {
   booking: DeskBooking
   qrCode?: string
   inHouse: InHouseRoom[]
+  /** The property's "require guest ID" setting (desk/today `requireGuestId`). */
   requireId?: boolean
 }
 
@@ -59,14 +61,15 @@ export function CheckInModal({ open, onOpenChange, propertyId, booking, qrCode, 
         idSeen: f.seen,
       }),
     onSuccess: (_res, f) => {
-      qc.invalidateQueries({ queryKey: deskKeys.all(propertyId) })
+      refreshPropertyViews(qc, propertyId)
       toast.success(`${booking.guestName ?? 'Guest'} checked in to room ${f.roomNumber.trim()}`)
       onOpenChange(false)
     },
     onError: (err) => setError(apiErrorMessage(err, 'Could not check the guest in. Please try again.')),
   })
 
-  const foreign = watch('nationality') !== INDIAN
+  const nationality = watch('nationality')
+  const foreign = nationality !== INDIAN
   const occupied = inHouse.filter((r) => r.roomNumber).map((r) => r.roomNumber)
 
   const submit = handleSubmit((f) => {
@@ -76,7 +79,7 @@ export function CheckInModal({ open, onOpenChange, propertyId, booking, qrCode, 
   })
 
   const sub = `${roomTypeLabel(booking.roomType, booking.roomTypeName)} · ${formatISTTime(booking.checkInAt)} – ${formatISTTime(booking.checkOutAt)} · ${
-    isPaid(booking) ? `Paid ${inr(booking.totalAmountPaise)}` : 'Unpaid'
+    isPaid(booking) ? (booking.totalAmountPaise != null ? `Paid ${inrOrDash(booking.totalAmountPaise)}` : 'Paid') : 'Unpaid'
   }`
 
   return (
@@ -98,7 +101,7 @@ export function CheckInModal({ open, onOpenChange, propertyId, booking, qrCode, 
           <Input className={deskInputClass} type="number" inputMode="numeric" min={1} {...register('adults')} />
         </Field>
       </div>
-      <GuestIdFields register={register} foreign={foreign} requireId={requireId} />
+      <GuestIdFields register={register} foreign={foreign} otherCountry={nationality === OTHER_COUNTRY} requireId={requireId} />
     </DeskDialog>
   )
 }

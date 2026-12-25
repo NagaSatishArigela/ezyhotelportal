@@ -11,9 +11,9 @@ import { renderWithQuery } from './render'
 const booking = deskBooking({ id: 'bk-1', guestName: 'Lakshmi N', guestCount: 2 })
 const inHouse = [{ roomNumber: '101', guestName: 'Meera J' }]
 
-function renderModal() {
+function renderModal(requireId?: boolean) {
   return renderWithQuery(
-    <CheckInModal open onOpenChange={() => {}} propertyId="prop-live" booking={booking} inHouse={inHouse} />,
+    <CheckInModal open onOpenChange={() => {}} propertyId="prop-live" booking={booking} inHouse={inHouse} requireId={requireId} />,
   )
 }
 
@@ -39,7 +39,7 @@ describe('CheckInModal', () => {
     await expectAlert('Enter the last 4 digits of the ID (numbers only).')
 
     await user.type(screen.getByLabelText('Last 4 digits of ID'), '4821')
-    await user.selectOptions(screen.getByLabelText('Nationality'), 'Foreign national')
+    await user.selectOptions(screen.getByLabelText('Nationality'), 'Germany')
     await user.click(submit)
     await expectAlert('Foreign guests must show a passport.')
 
@@ -81,5 +81,53 @@ describe('CheckInModal', () => {
     const f = { roomNumber: '104', adults: '2', idType: 'aadhaar' as const, last4: '', nationality: 'Indian', seen: false }
     expect(validateCheckIn(f, { bookedGuests: 2, requireId: false, inHouse })).toBeNull()
     expect(validateCheckIn(f, { bookedGuests: 2, requireId: true, inHouse })).toBe('Enter the last 4 digits of the ID (numbers only).')
+  })
+
+  it('picks the nationality from a list and asks for the country only for "Other country"', async () => {
+    let body: Record<string, unknown> | null = null
+    server.use(http.post('/api/owner/properties/:pid/bookings/:id/check-in', async ({ request }) => {
+      body = (await request.json()) as Record<string, unknown>
+      return HttpResponse.json(deskBooking({ status: 'checked_in', roomNumber: '104' }))
+    }))
+    const user = userEvent.setup()
+    renderModal()
+    const nationality = screen.getByLabelText('Nationality') as HTMLSelectElement
+    const values = Array.from(nationality.options).map((o) => o.value)
+    expect(values[0]).toBe('Indian')
+    expect(values).toEqual(expect.arrayContaining(['Nepal', 'United States', 'United Kingdom', 'Other']))
+    expect(screen.queryByLabelText(/Country \(as on passport\)/)).toBeNull()
+
+    await user.type(screen.getByLabelText(/^Room number/), '104')
+    await user.selectOptions(screen.getByLabelText('ID type'), 'passport')
+    await user.type(screen.getByLabelText('Last 4 digits of ID'), '7781')
+    await user.click(screen.getByLabelText(/I have seen the original ID/))
+    await user.selectOptions(nationality, 'Other')
+    await user.click(screen.getByRole('button', { name: 'Check in' }))
+    await expectAlert('Enter the country on the guest’s passport.')
+    await user.type(screen.getByLabelText(/Country \(as on passport\)/), 'Kenya')
+    await user.click(screen.getByRole('button', { name: 'Check in' }))
+    await waitFor(() => expect(body).toMatchObject({ nationality: 'Kenya', guestIdType: 'passport' }))
+
+    // A listed country is sent as is.
+    body = null
+    await user.selectOptions(nationality, 'Nepal')
+    await user.click(screen.getByRole('button', { name: 'Check in' }))
+    await waitFor(() => expect(body).toMatchObject({ nationality: 'Nepal' }))
+  })
+
+  it('does not ask for the "seen the ID" box when the hotel does not require an ID', async () => {
+    let body: Record<string, unknown> | null = null
+    server.use(http.post('/api/owner/properties/:pid/bookings/:id/check-in', async ({ request }) => {
+      body = (await request.json()) as Record<string, unknown>
+      return HttpResponse.json(deskBooking({ status: 'checked_in', roomNumber: '104' }))
+    }))
+    const user = userEvent.setup()
+    renderModal(false)
+    expect(screen.queryByLabelText(/I have seen the original ID/)).toBeNull()
+    expect(screen.getByLabelText('Last 4 digits of ID (optional)')).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/^Room number/), '104')
+    await user.click(screen.getByRole('button', { name: 'Check in' }))
+    await waitFor(() => expect(body).toMatchObject({ roomNumber: '104', idSeen: false }))
+    expect(body).not.toHaveProperty('guestIdLast4')
   })
 })

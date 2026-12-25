@@ -1,4 +1,4 @@
-import type { DeskBooking } from '@/lib/api/desk'
+import type { DeskActionName, DeskBooking } from '@/lib/api/desk'
 import { formatDuration, formatISTTime } from '@/lib/ist'
 import { inr, paymentMethodLabel } from './labels'
 
@@ -13,7 +13,7 @@ export const CHECKIN_OPENS_MIN = 15
 export const CHECKOUT_GRACE_MIN = 15
 
 type B = Pick<DeskBooking, 'status' | 'checkInAt' | 'checkOutAt' | 'durationHours'> &
-  Partial<Pick<DeskBooking, 'paymentStatus' | 'source' | 'createdAt'>>
+  Partial<Pick<DeskBooking, 'paymentStatus' | 'source' | 'createdAt' | 'allowedActions'>>
 
 const t = (iso: string) => new Date(iso).getTime()
 const ms = (now: Date | number) => (typeof now === 'number' ? now : now.getTime())
@@ -108,8 +108,24 @@ export type NextAction =
   | { kind: 'wait'; label: string }
   | null
 
-/** The one thing the desk should do next for a booking (prototype nextAct). */
+const ACTION_NAME: Partial<Record<NextActionKind, DeskActionName>> = {
+  reinstate: 'reinstate',
+  checkout: 'check_out',
+  checkin: 'check_in',
+}
+
+/**
+ * The one thing the desk should do next for a booking (prototype nextAct).
+ * When the server sends `allowedActions`, an action it doesn't allow is not offered.
+ */
 export function nextAction(b: B, now: Date | number): NextAction {
+  const a = nextActionByStatus(b, now)
+  if (!a || a.kind === 'wait' || !Array.isArray(b.allowedActions)) return a
+  const name = ACTION_NAME[a.kind]
+  return name && !b.allowedActions.includes(name) ? null : a
+}
+
+function nextActionByStatus(b: B, now: Date | number): NextAction {
   if (b.status === 'no_show') return { kind: 'reinstate', label: 'Reinstate', tone: 'outline' }
   if (b.status === 'checked_in') {
     return { kind: 'checkout', label: 'Check out', tone: isOverdue(b, now) ? 'danger' : 'dark' }
@@ -164,16 +180,16 @@ export function refundLine(b: DeskBooking): string | null {
 
 /** How the booking was paid, as shown in the bookings list. */
 export function paymentLine(b: DeskBooking): string {
-  if (b.source === 'walk_in') return b.paymentMethod ? `${paymentMethodLabel(b.paymentMethod)} at desk` : 'Paid at desk'
+  if (b.source === 'walk_in') return b.paymentMethod && b.paymentMethod !== 'online' ? `${paymentMethodLabel(b.paymentMethod)} at desk` : 'Paid at desk'
   const refund = refundLine(b)
   if (refund) return refund
-  if (isPaid(b)) return 'Paid in app'
+  if (isPaid(b)) return b.paymentMethod && b.paymentMethod !== 'online' ? `${paymentMethodLabel(b.paymentMethod)} at desk` : 'Paid in app'
   return CLOSED.has(b.status) ? 'Not paid' : 'Unpaid'
 }
 
 /** The longer payment line on the booking page. */
 export function paymentDetail(b: DeskBooking): string {
-  if (b.source === 'walk_in') return 'Paid at the desk'
+  if (b.source === 'walk_in') return b.paymentMethod && b.paymentMethod !== 'online' ? `Paid at the desk · ${paymentMethodLabel(b.paymentMethod)}` : 'Paid at the desk'
   const refund = refundLine(b)
   if (refund) return refund
   if (isPaid(b)) return 'Paid in app'

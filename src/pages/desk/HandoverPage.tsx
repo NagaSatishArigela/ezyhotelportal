@@ -6,12 +6,13 @@ import { Textarea } from '@/components/ui/textarea'
 import { useActiveProperty } from '@/hooks/useActiveProperty'
 import { useAuth } from '@/hooks/useAuth'
 import { FormError, Panel, SectionLabel } from '@/components/desk/DeskUi'
-import { deskApi, deskKeys, type Handover } from '@/lib/api/desk'
+import { deskApi, deskKeys, type Handover, type ShiftTotals } from '@/lib/api/desk'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { apiErrorMessage } from '@/lib/api-error'
 import { inr } from '@/lib/desk/labels'
 import { formatISTDateTime, formatISTTime } from '@/lib/ist'
 
-function Totals({ h }: { h: Pick<Handover, 'cashPaise' | 'upiPaise' | 'cardPaise'> }) {
+function Totals({ h }: { h: ShiftTotals }) {
   return (
     <p className="text-[13px] text-navy-700">
       Taken this shift: cash {inr(h.cashPaise)} · hotel UPI {inr(h.upiPaise)} · hotel card {inr(h.cardPaise)}
@@ -35,7 +36,7 @@ export function HandoverPage() {
 
   const ack = useMutation({
     mutationFn: (id: string) => deskApi.ackHandover(propertyId as string, id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: deskKeys.all(propertyId) }); toast.success('Handover acknowledged') },
+    onSuccess: () => { refreshPropertyViews(qc, propertyId); toast.success('Handover acknowledged') },
     onError: (err) => toast.error(apiErrorMessage(err)),
   })
   const save = useMutation({
@@ -43,7 +44,7 @@ export function HandoverPage() {
     onSuccess: (h) => {
       setSaved(h)
       setDraft('')
-      qc.invalidateQueries({ queryKey: deskKeys.all(propertyId) })
+      refreshPropertyViews(qc, propertyId)
       toast.success('Handover saved · next shift will see it on login')
     },
     onError: (err) => setError(apiErrorMessage(err)),
@@ -102,7 +103,17 @@ export function HandoverPage() {
               onChange={(e) => { setDraft(e.target.value); setError(null) }}
             />
           </label>
-          <p className="text-xs text-navy-600">Cash, UPI and card totals for your shift are added automatically.</p>
+          {data?.shiftTotals ? (
+            <div className="rounded-[10px] border border-border bg-navy-50 px-3 py-2" data-testid="shift-totals">
+              <p className="text-[13px] font-semibold text-navy-900">
+                Running totals this shift{data.since ? ` · since ${formatISTDateTime(data.since)}` : ''}
+              </p>
+              <Totals h={data.shiftTotals} />
+              <p className="text-xs text-navy-600">These totals are added to the handover automatically.</p>
+            </div>
+          ) : (
+            <p className="text-xs text-navy-600">Cash, UPI and card totals for your shift are added automatically.</p>
+          )}
           <FormError message={error} />
           <Button
             type="button"

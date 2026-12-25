@@ -3,12 +3,13 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '../mocks/server'
+import { freeRoomsFixture } from '../mocks/desk-fixtures'
 import { WalkInDialog } from '@/components/desk/WalkInDialog'
 import { renderWithQuery } from './render'
 
-function renderDialog() {
+function renderDialog(props: { minHours?: number; maxHours?: number; requireId?: boolean } = {}) {
   return renderWithQuery(
-    <WalkInDialog open onOpenChange={() => {}} propertyId="prop-live" inHouse={[{ roomNumber: '101', guestName: 'Meera J' }]} sampleRoomTypeId="rt-ac" />,
+    <WalkInDialog open onOpenChange={() => {}} propertyId="prop-live" inHouse={[{ roomNumber: '101', guestName: 'Meera J' }]} {...props} />,
   )
 }
 
@@ -24,6 +25,40 @@ describe('WalkInDialog', () => {
     const price = screen.getByTestId('walkin-price')
     expect(within(price).getByText('₹1,260')).toBeInTheDocument()
     expect(price).toHaveTextContent('Room ₹1,200 + GST ₹60')
+    expect(price).toHaveTextContent('for 3 hours')
+    expect(price).not.toHaveTextContent('for hourly')
+  })
+
+  it('says the hours, never the booking type, in the price line', async () => {
+    server.use(http.get('/api/owner/properties/:pid/desk/free-rooms', ({ request }) => {
+      const hours = Number(new URL(request.url).searchParams.get('hours'))
+      return HttpResponse.json([{ ...freeRoomsFixture[0], quote: { ...freeRoomsFixture[0].quote!, hours, label: 'hourly' } }])
+    }))
+    const user = userEvent.setup()
+    renderDialog()
+    await user.selectOptions(screen.getByLabelText('How long'), '5')
+    await user.click(await screen.findByRole('radio', { name: /AC Room/ }))
+    await waitFor(() => expect(screen.getByTestId('walkin-price')).toHaveTextContent('for 5 hours'))
+  })
+
+  it('takes the hours list from the desk limits, not the public availability endpoint', async () => {
+    let publicCalls = 0
+    server.use(
+      http.get('/api/public/properties/:pid/availability', () => { publicCalls += 1; return HttpResponse.json({ minHours: 3, maxHours: 24, slots: [] }) }),
+      http.get('/api/owner/properties/:pid/desk/free-rooms', () => HttpResponse.json([{ ...freeRoomsFixture[0], minHours: 1, maxHours: 48 }])),
+    )
+    renderDialog({ minHours: 1, maxHours: 48 })
+    const select = screen.getByLabelText('How long') as HTMLSelectElement
+    await waitFor(() => expect(Array.from(select.options).map((o) => o.value)).toEqual([
+      ...Array.from({ length: 24 }, (_, i) => String(i + 1)), '48',
+    ]))
+    expect(publicCalls).toBe(0)
+  })
+
+  it('does not require the ID box when the hotel does not require an ID', async () => {
+    renderDialog({ requireId: false })
+    await screen.findByRole('radio', { name: /AC Room/ })
+    expect(screen.queryByLabelText(/I have seen the original ID/)).toBeNull()
   })
 
   it('offers lengths from the hotel minimum', async () => {

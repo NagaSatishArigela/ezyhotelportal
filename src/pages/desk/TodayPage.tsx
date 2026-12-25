@@ -8,11 +8,13 @@ import { useNow } from '@/hooks/useNow'
 import { useDeskActions } from '@/components/desk/desk-actions-context'
 import { ActionButton, Panel, SectionLabel, StatusPill, WalkInBadge } from '@/components/desk/DeskUi'
 import { deskApi, deskKeys, type DeskToday, type Handover } from '@/lib/api/desk'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { ownerAnalyticsApi } from '@/lib/api/ownerAnalytics'
 import { ownerDashboardApi } from '@/lib/api/ownerDashboard'
 import { ownerPayoutsApi } from '@/lib/api/ownerPayouts'
 import { apiErrorMessage } from '@/lib/api-error'
-import { inr, roomTypeLabel } from '@/lib/desk/labels'
+import { inr, paymentMethodLabel, roomTypeLabel } from '@/lib/desk/labels'
+import { deskCan } from '@/lib/desk/allowed'
 import { ATTENTION, buildQueue, queueTab, rowNote, type AttentionFilter, type QueueEvent, type QueueTab } from '@/lib/desk/queue'
 import { isOverdue, isLate, isPaid, nextAction } from '@/lib/desk/status'
 import { formatISTTime, stayLabel } from '@/lib/ist'
@@ -129,6 +131,7 @@ function TodayView({ propertyId, today, now }: { propertyId: string; today: Desk
 
 function QueueTable({ rows, now }: { rows: QueueEvent[]; now: number }) {
   const desk = useDeskActions()
+  const { role } = useActiveProperty()
   if (rows.length === 0) {
     return <p className="py-8 text-center text-sm text-navy-600">Nothing here right now.</p>
   }
@@ -202,12 +205,28 @@ function QueueTable({ rows, now }: { rows: QueueEvent[]; now: number }) {
                 </td>
                 <td className="text-navy-700 md:px-2 md:py-2.5">{b.stayLabel ?? stayLabel(b.durationHours)}</td>
                 <td className="md:px-2 md:py-2.5">
-                  {b.source === 'walk_in' ? (
-                    <span className="text-[13px] font-semibold text-success-600">Paid at desk</span>
+                  {b.source === 'walk_in' || (b.paymentMethod && b.paymentMethod !== 'online') ? (
+                    <span className="text-[13px] font-semibold text-success-600">
+                      {b.paymentMethod && b.paymentMethod !== 'online' ? `${paymentMethodLabel(b.paymentMethod)} at desk` : 'Paid at desk'}
+                    </span>
                   ) : isPaid(b) ? (
-                    <span className="text-[13px] font-semibold text-success-600">Paid</span>
+                    <span className="text-[13px] font-semibold text-success-600">Paid in app</span>
                   ) : (
                     <span className="rounded-full border-[1.5px] border-dashed border-warning-700 px-2 py-0.5 text-xs font-bold text-warning-800">Unpaid</span>
+                  )}
+                  {(b.amountDuePaise ?? 0) > 0 && (
+                    deskCan(b, 'collect', role, now) ? (
+                      <button
+                        type="button"
+                        onClick={() => desk.collect(b)}
+                        aria-label={`Collect ${inr(b.amountDuePaise)} from ${b.guestName ?? b.bookingRef}`}
+                        className="mt-1 block min-h-9 rounded-full border border-warning-300 bg-warning-50 px-2.5 text-xs font-bold text-warning-800 hover:bg-warning-100"
+                      >
+                        Collect {inr(b.amountDuePaise)}
+                      </button>
+                    ) : (
+                      <span className="mt-1 block text-xs font-bold text-warning-800">Due {inr(b.amountDuePaise)}</span>
+                    )
                   )}
                 </td>
                 <td className="col-span-2 md:px-2 md:py-2.5 md:text-right">
@@ -241,7 +260,7 @@ function HandoverBanner({ propertyId, latest }: { propertyId: string; latest: Ha
   const ack = useMutation({
     mutationFn: (id: string) => deskApi.ackHandover(propertyId, id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: deskKeys.all(propertyId) })
+      refreshPropertyViews(qc, propertyId)
       toast.success('Handover acknowledged')
     },
     onError: (err) => toast.error(apiErrorMessage(err)),

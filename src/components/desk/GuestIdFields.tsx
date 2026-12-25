@@ -1,16 +1,18 @@
 import type { UseFormRegister, FieldValues, Path } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
-import { ID_TYPES, INDIAN } from '@/lib/desk/labels'
+import { ID_TYPES, NATIONALITY_OPTIONS } from '@/lib/desk/labels'
 import { CheckRow, Field, deskInputClass, nativeSelectClass } from './DeskUi'
 
 interface Props<T extends FieldValues> {
   register: UseFormRegister<T>
   foreign: boolean
+  /** Nationality is "Other country": ask for the passport country. */
+  otherCountry: boolean
   requireId: boolean
 }
 
 /** ID type, last 4 digits, nationality and the "seen the original" box (shared by check-in and walk-in). */
-export function GuestIdFields<T extends FieldValues>({ register, foreign, requireId }: Props<T>) {
+export function GuestIdFields<T extends FieldValues>({ register, foreign, otherCountry, requireId }: Props<T>) {
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -21,7 +23,7 @@ export function GuestIdFields<T extends FieldValues>({ register, foreign, requir
             ))}
           </select>
         </Field>
-        <Field label="Last 4 digits of ID">
+        <Field label={requireId ? 'Last 4 digits of ID' : 'Last 4 digits of ID (optional)'}>
           <Input
             className={deskInputClass}
             inputMode="numeric"
@@ -33,11 +35,12 @@ export function GuestIdFields<T extends FieldValues>({ register, foreign, requir
         </Field>
         <Field label="Nationality">
           <select className={nativeSelectClass} {...register('nationality' as Path<T>)}>
-            <option value={INDIAN}>Indian</option>
-            <option value="Foreign national">Foreign national</option>
+            {NATIONALITY_OPTIONS.map((n) => (
+              <option key={n.value} value={n.value}>{n.label}</option>
+            ))}
           </select>
         </Field>
-        {foreign && (
+        {otherCountry && (
           <Field label="Country (as on passport)">
             <Input className={deskInputClass} autoComplete="off" placeholder="e.g. Germany" {...register('country' as Path<T>)} />
           </Field>

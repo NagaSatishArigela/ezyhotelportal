@@ -1,5 +1,5 @@
 import type { GuestIdType } from '@/lib/api/desk'
-import { INDIAN } from './labels'
+import { INDIAN, OTHER_COUNTRY } from './labels'
 
 // Client checks mirror the prototype's messages (confirmCheckIn and friends).
 // The server re-checks everything; its message is shown when it disagrees.
@@ -8,6 +8,8 @@ export interface GuestIdFields {
   idType: GuestIdType
   last4: string
   nationality: string
+  /** Passport country, typed when nationality is "Other country". */
+  country?: string
   seen: boolean
 }
 
@@ -28,7 +30,11 @@ export function roomTakenBy(roomNumber: string, inHouse: InHouseRoom[]): InHouse
 }
 
 export function validateGuestId(f: GuestIdFields, requireId: boolean): string | null {
-  if (!requireId) return null
+  if (f.nationality === OTHER_COUNTRY && (f.country ?? '').trim().length < 2) return 'Enter the country on the guest’s passport.'
+  if (!requireId) {
+    if (f.last4 && !/^\d{4}$/.test(f.last4)) return 'Enter the last 4 digits of the ID (numbers only).'
+    return null
+  }
   if (!/^\d{4}$/.test(f.last4)) return 'Enter the last 4 digits of the ID (numbers only).'
   if (f.nationality !== INDIAN && f.idType !== 'passport') return 'Foreign guests must show a passport.'
   if (!f.seen) return 'Confirm you have seen the original ID.'

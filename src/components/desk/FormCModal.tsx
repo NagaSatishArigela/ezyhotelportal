@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
-import { deskApi, deskKeys } from '@/lib/api/desk'
+import { deskApi } from '@/lib/api/desk'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { apiErrorMessage } from '@/lib/api-error'
 import { validateFormCRef } from '@/lib/desk/validation'
 import { DeskDialog, Field, deskInputClass } from './DeskUi'
@@ -39,7 +40,7 @@ export function FormCModal({ open, onOpenChange, propertyId, target }: Props) {
       return deskApi.recordFormC(propertyId, id, formCRef)
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: deskKeys.all(propertyId) })
+      refreshPropertyViews(qc, propertyId)
       toast.success('Form C recorded')
       onOpenChange(false)
     },

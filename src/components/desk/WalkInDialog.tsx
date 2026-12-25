@@ -4,9 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { deskApi, deskKeys, type DeskPaymentMethod, type FreeRoomRow, type GuestIdType } from '@/lib/api/desk'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { apiErrorMessage } from '@/lib/api-error'
-import { INDIAN, hoursOptionLabel, inr, roomTypeLabel, stayHourOptions } from '@/lib/desk/labels'
-import { istDateString } from '@/lib/ist'
+import { INDIAN, OTHER_COUNTRY, hoursOptionLabel, inr, roomTypeLabel, stayHourOptions } from '@/lib/desk/labels'
 import { cn } from '@/lib/utils'
 import { normalisePhone, validateWalkIn, type InHouseRoom } from '@/lib/desk/validation'
 import { DeskDialog, Field, deskInputClass, nativeSelectClass } from './DeskUi'
@@ -34,42 +34,33 @@ const EMPTY: WalkInForm = {
 
 /** Default when the hotel minimum can't be read: the platform default of 3 hours. */
 export const DEFAULT_MIN_HOURS = 3
+/** Longest stay the platform sells: 7 days. */
+export const DEFAULT_MAX_HOURS = 168
 
 export interface WalkInDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   propertyId: string
   inHouse: InHouseRoom[]
-  /** Any room type id of the property, used to read the hotel's minimum stay. */
-  sampleRoomTypeId?: string
+  /** Hotel minimum stay and longest stay from desk/today (`minBookingHours`, `maxStayHours`). */
+  minHours?: number
+  maxHours?: number
+  /** The property's "require guest ID" setting (desk/today `requireGuestId`). */
   requireId?: boolean
 }
 
-export function WalkInDialog({ open, onOpenChange, propertyId, inHouse, sampleRoomTypeId, requireId = true }: WalkInDialogProps) {
+export function WalkInDialog({ open, onOpenChange, propertyId, inHouse, minHours: minProp, maxHours: maxProp, requireId = true }: WalkInDialogProps) {
   const qc = useQueryClient()
   const [error, setError] = useState<string | null>(null)
   const [method, setMethod] = useState<DeskPaymentMethod>('cash')
   const [reference, setReference] = useState('')
   const { register, handleSubmit, watch, setValue, reset } = useForm<WalkInForm>({ defaultValues: EMPTY })
 
-  const limits = useQuery({
-    queryKey: deskKeys.stayLimits(propertyId, sampleRoomTypeId ?? ''),
-    queryFn: () => deskApi.stayLimits(propertyId, sampleRoomTypeId as string, istDateString()),
-    enabled: open && !!sampleRoomTypeId,
-    staleTime: 10 * 60_000,
-    retry: false,
-  })
-  const minHours = limits.data?.minHours ?? DEFAULT_MIN_HOURS
-  const maxHours = limits.data?.maxHours ?? 168
-  const hourOptions = useMemo(() => stayHourOptions(minHours, maxHours), [minHours, maxHours])
-  const [hours, setHours] = useState(DEFAULT_MIN_HOURS)
+  const [hours, setHours] = useState(minProp ?? DEFAULT_MIN_HOURS)
 
   useEffect(() => {
     if (open) { reset(EMPTY); setMethod('cash'); setReference(''); setError(null) }
   }, [open, reset])
-  useEffect(() => {
-    if (!hourOptions.includes(hours)) setHours(hourOptions[0] ?? DEFAULT_MIN_HOURS)
-  }, [hourOptions, hours])
 
   const free = useQuery({
     queryKey: deskKeys.freeRooms(propertyId, hours),
@@ -78,6 +69,13 @@ export function WalkInDialog({ open, onOpenChange, propertyId, inHouse, sampleRo
     refetchInterval: open ? 60_000 : false,
   })
   const rows: FreeRoomRow[] = free.data ?? []
+  // The free-rooms rows carry the server's limits; desk/today gives them before the first answer.
+  const minHours = rows[0]?.minHours ?? minProp ?? DEFAULT_MIN_HOURS
+  const maxHours = rows[0]?.maxHours ?? maxProp ?? DEFAULT_MAX_HOURS
+  const hourOptions = useMemo(() => stayHourOptions(minHours, maxHours), [minHours, maxHours])
+  useEffect(() => {
+    if (!hourOptions.includes(hours)) setHours(hourOptions[0] ?? DEFAULT_MIN_HOURS)
+  }, [hourOptions, hours])
 
   const roomTypeId = watch('roomTypeId')
   const chosen = rows.find((r) => r.roomTypeId === roomTypeId) ?? null
@@ -101,7 +99,7 @@ export function WalkInDialog({ open, onOpenChange, propertyId, inHouse, sampleRo
         payment: { method, ...(reference.trim() ? { reference: reference.trim() } : {}) },
       }),
     onSuccess: (_b, f) => {
-      qc.invalidateQueries({ queryKey: deskKeys.all(propertyId) })
+      refreshPropertyViews(qc, propertyId)
       toast.success(`${f.guestName.trim()} checked in to room ${f.roomNumber.trim()}`)
       onOpenChange(false)
     },
@@ -114,7 +112,8 @@ export function WalkInDialog({ open, onOpenChange, propertyId, inHouse, sampleRo
     if (!err) walkIn.mutate(f)
   })
 
-  const foreign = watch('nationality') !== INDIAN
+  const nationality = watch('nationality')
+  const foreign = nationality !== INDIAN
   const quote = chosen?.quote ?? null
 
   return (
@@ -190,13 +189,13 @@ export function WalkInDialog({ open, onOpenChange, propertyId, inHouse, sampleRo
         </Field>
       </div>
 
-      <GuestIdFields register={register} foreign={foreign} requireId={requireId} />
+      <GuestIdFields register={register} foreign={foreign} otherCountry={nationality === OTHER_COUNTRY} requireId={requireId} />
 
       <div className="rounded-[12px] border border-border bg-navy-50 px-3 py-2.5 text-sm" aria-live="polite" data-testid="walkin-price">
         {quote ? (
           <span className="flex flex-col gap-0.5">
             <span>
-              Guest pays <b className="text-base text-navy-900">{inr(quote.totalPaise)}</b> for {quote.label || hoursOptionLabel(hours)}
+              Guest pays <b className="text-base text-navy-900">{inr(quote.totalPaise)}</b> for {hoursOptionLabel(quote.hours || hours)}
             </span>
             <span className="text-xs text-navy-600">
               Room {inr(quote.basePaise)} + GST {inr(quote.gstPaise)}

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { deskBooking, deskTodayFixture, freeRoomsFixture } from './desk-fixtures'
+import { deskBooking, deskExtensionQuote, deskTodayFixture, freeRoomsFixture } from './desk-fixtures'
 import { ownerHandlers } from './owner-handlers'
 
 const DESK = '/api/owner/properties/:pid'
@@ -207,7 +207,10 @@ export const handlers = [
     const date = new URL(request.url).searchParams.get('date') ?? '2026-12-06'
     return HttpResponse.json({ date, window: { from: `${date}T00:30:00.000Z`, to: `${date}T00:30:00.000Z` }, roomTypes: [] })
   }),
-  http.get(`${DESK}/desk/handover`, () => HttpResponse.json({ latest: null, myActions: [] })),
+  http.get(`${DESK}/desk/handover`, () => HttpResponse.json({
+    latest: null, myActions: [], since: new Date(Date.now() - 4 * 3_600_000).toISOString(),
+    shiftTotals: { cashPaise: 252000, upiPaise: 126000, cardPaise: 0 },
+  })),
   http.post(`${DESK}/desk/handover`, async ({ request }) => {
     const { text } = (await request.json()) as { text: string }
     return HttpResponse.json({ id: 'ho-1', fromUserId: 'u1', fromName: 'Suresh M', text, cashPaise: 0, upiPaise: 0, cardPaise: 0, acknowledgedByUserId: null, acknowledgedByName: null, acknowledgedAt: null, createdAt: new Date().toISOString() })
@@ -231,10 +234,25 @@ export const handlers = [
   http.patch(`${DESK}/bookings/:id/form-c`, () => HttpResponse.json(deskBooking({ formCStatus: 'filed' }))),
   http.post(`${DESK}/bookings/:id/extend/quote`, async ({ request }) => {
     const { hours } = (await request.json()) as { hours: number }
-    return HttpResponse.json({ hours, available: true, totalPaise: hours * 42000, gstPaise: hours * 2000, newCheckOutAt: new Date(Date.now() + (3 + hours) * 3_600_000).toISOString() })
+    return HttpResponse.json(deskExtensionQuote(hours))
   }),
-  http.post(`${DESK}/bookings/:id/extend`, () => HttpResponse.json({ id: 'ext-1' })),
+  http.post(`${DESK}/bookings/:id/extend`, async ({ request }) => {
+    const { hours, payment } = (await request.json()) as { hours: number; payment: { method: string; reference?: string } }
+    const quote = deskExtensionQuote(hours)
+    return HttpResponse.json({
+      booking: deskBooking({ status: 'checked_in', roomNumber: '101', checkOutAt: quote.newCheckOutAt, durationHours: quote.newTotalHours }),
+      extension: { id: 'ext-1', oldCheckOutAt: new Date().toISOString(), newCheckOutAt: quote.newCheckOutAt, hoursAdded: hours, amountPaise: quote.amountPaise, gstPaise: quote.gstPaise, actor: 'Suresh M', createdAt: new Date().toISOString() },
+      deskPayment: { id: 'dp-1', method: payment.method, amountPaise: quote.totalPaise, reference: payment.reference ?? null, takenByName: 'Suresh M', createdAt: new Date().toISOString() },
+      quote,
+    })
+  }),
+  http.post(`${DESK}/bookings/:id/collect`, async ({ request }) => {
+    const { method, reference } = (await request.json()) as { method: string; reference?: string }
+    return HttpResponse.json({
+      booking: deskBooking({ status: 'checked_in', amountDuePaise: 0 }),
+      deskPayment: { id: 'dp-2', method, amountPaise: 42000, reference: reference ?? null, takenByName: 'Suresh M', createdAt: new Date().toISOString() },
+    })
+  }),
   http.patch(`${DESK}/rooms/:roomId/out-of-order`, () => HttpResponse.json({ ok: true })),
-  http.get('/api/public/properties/:pid/availability', () => HttpResponse.json({ minHours: 2, maxHours: 168, slots: [] })),
   ...ownerHandlers,
 ]

@@ -6,7 +6,8 @@ import { useDeskActions } from '@/components/desk/desk-actions-context'
 import { ActionButton, Panel, SectionLabel, StatusPill, WalkInBadge } from '@/components/desk/DeskUi'
 import { deskApi, deskKeys, type BookingDetail } from '@/lib/api/desk'
 import { apiErrorMessage } from '@/lib/api-error'
-import { idTypeLabel, inr, noteCategoryLabel, paymentMethodLabel, roomTypeLabel } from '@/lib/desk/labels'
+import { idTypeLabel, inr, inrOrDash, noteCategoryLabel, paymentMethodLabel, roomTypeLabel } from '@/lib/desk/labels'
+import { deskCan } from '@/lib/desk/allowed'
 import { isDue, isLate, nextAction, paymentDetail } from '@/lib/desk/status'
 import { formatISTDateTime, formatISTTime, formatISTTimeSmart, stayLabel } from '@/lib/ist'
 
@@ -49,11 +50,16 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
 
 function BookingView({ b, now }: { b: BookingDetail; now: number }) {
   const desk = useDeskActions()
+  const { role } = useActiveProperty()
   const a = nextAction(b, now)
-  const canNoShow = isDue(b) && isLate(b, now)
-  const canCancel = isDue(b) || b.status === 'no_show'
-  const canExtend = b.status === 'checked_in'
-  const formCDue = b.formCStatus === 'pending'
+  // The server's allowedActions decide when present; else the booking's state and the role rules.
+  const canNoShow = deskCan(b, 'no_show', role, now, isDue(b) && isLate(b, now))
+  const canCancel = deskCan(b, 'cancel', role, now, isDue(b) || b.status === 'no_show')
+  const canExtend = deskCan(b, 'extend', role, now, b.status === 'checked_in')
+  const canNote = deskCan(b, 'note', role, now)
+  const due = b.amountDuePaise ?? 0
+  const canCollect = due > 0 && deskCan(b, 'collect', role, now)
+  const formCDue = b.formCStatus === 'pending' && deskCan(b, 'form_c', role, now)
   const total = b.totalAmountPaise
   const base = b.baseAmountPaise ?? null
   const gst = b.gstAmountPaise ?? null
@@ -85,9 +91,14 @@ function BookingView({ b, now }: { b: BookingDetail; now: number }) {
               <ActionButton tone={a.tone} onClick={() => desk.runNext(b)} className="min-h-11">{a.label}</ActionButton>
             )}
             {a && a.kind === 'wait' && <span className="self-center text-sm text-navy-600">{a.label}</span>}
+            {canCollect && (
+              <button type="button" className={`${secondaryBtn} border-warning-300 bg-warning-50 text-warning-800`} onClick={() => desk.collect(b)}>
+                Collect {inr(due)}
+              </button>
+            )}
             {canExtend && <button type="button" className={secondaryBtn} onClick={() => desk.extendStay(b)}>Extend stay</button>}
             {canNoShow && <button type="button" className={secondaryBtn} onClick={() => desk.markNoShow(b)}>Mark as no-show</button>}
-            <button type="button" className={secondaryBtn} onClick={() => desk.addNote(b)}>Add note</button>
+            {canNote && <button type="button" className={secondaryBtn} onClick={() => desk.addNote(b)}>Add note</button>}
             {formCDue && (
               <button type="button" className={secondaryBtn} onClick={() => desk.recordFormC({ bookingId: b.id, bookingRef: b.bookingRef, guestName: b.guestName })}>
                 Record Form C
@@ -117,8 +128,10 @@ function BookingView({ b, now }: { b: BookingDetail; now: number }) {
           {b.checkedOutAt && <Row k="Checked out">{formatISTDateTime(b.checkedOutAt)}</Row>}
           <Row k="Room charge">{base != null ? inr(base) : '—'}</Row>
           <Row k="GST">{gst != null ? `${inr(gst)}${gstRate != null ? ` (${gstRate}%)` : ''}` : '—'}</Row>
-          <Row k="Total"><b>{inr(total)}</b></Row>
+          <Row k="Total"><b>{inrOrDash(total)}</b></Row>
           <Row k="Payment">{paymentDetail(b)}</Row>
+          {b.paymentMethod && <Row k="Paid by">{paymentMethodLabel(b.paymentMethod)}</Row>}
+          {due > 0 && <Row k="Still to collect"><b className="text-warning-800">{inr(due)}</b></Row>}
           {b.specialRequests && <Row k="Guest request">{b.specialRequests}</Row>}
         </dl>
 

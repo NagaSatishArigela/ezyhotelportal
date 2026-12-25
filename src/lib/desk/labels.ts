@@ -32,6 +32,7 @@ export const PAYMENT_METHODS: { value: DeskPaymentMethod; label: string }[] = [
 ]
 
 export function paymentMethodLabel(m?: string | null): string {
+  if (m === 'online') return 'Online (app)'
   return PAYMENT_METHODS.find((x) => x.value === m)?.label ?? '—'
 }
 
@@ -49,6 +50,19 @@ export function noteCategoryLabel(c: string): string {
 }
 
 export const INDIAN = 'Indian'
+/** Nationality option that asks for the passport country in a text box. */
+export const OTHER_COUNTRY = 'Other'
+
+/** Guests' nationalities seen most at Indian hotels. The value sent is the passport country. */
+export const NATIONALITY_OPTIONS: { value: string; label: string }[] = [
+  { value: INDIAN, label: 'Indian' },
+  ...[
+    'Australia', 'Bangladesh', 'Bhutan', 'Canada', 'China', 'France', 'Germany', 'Italy', 'Japan', 'Malaysia',
+    'Maldives', 'Nepal', 'Netherlands', 'Russia', 'Saudi Arabia', 'Singapore', 'South Korea', 'Sri Lanka',
+    'Thailand', 'United Arab Emirates', 'United Kingdom', 'United States',
+  ].map((c) => ({ value: c, label: c })),
+  { value: OTHER_COUNTRY, label: 'Other country' },
+]
 
 /** Paise → "₹1,234" */
 export function inr(paise: number | null | undefined): string {
@@ -78,8 +92,14 @@ export function stayHourOptions(minHours: number, maxHours = 168): number[] {
   return out
 }
 
-/** The value sent as `nationality`: "Indian", the passport country, or "Foreign national". */
+/** The value sent as `nationality`: "Indian" or the passport country (typed when "Other country"). */
 export function nationalityValue(nationality: string, country?: string): string {
   if (nationality === INDIAN) return INDIAN
-  return country?.trim() || 'Foreign national'
+  if (nationality === OTHER_COUNTRY) return country?.trim() || 'Foreign national'
+  return nationality
+}
+
+/** "₹1,234", or "—" when the server hides the amount (managers without revenue access). */
+export function inrOrDash(paise: number | null | undefined): string {
+  return paise == null ? '—' : inr(paise)
 }

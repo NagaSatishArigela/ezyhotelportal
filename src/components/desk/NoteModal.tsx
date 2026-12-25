@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Textarea } from '@/components/ui/textarea'
-import { deskApi, deskKeys, type DeskBooking, type NoteCategory } from '@/lib/api/desk'
+import { deskApi, type DeskBooking, type NoteCategory } from '@/lib/api/desk'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { apiErrorMessage } from '@/lib/api-error'
 import { NOTE_CATEGORIES } from '@/lib/desk/labels'
 import { validateNote } from '@/lib/desk/validation'
@@ -26,7 +27,7 @@ export function NoteModal({ open, onOpenChange, propertyId, booking }: Props) {
   const m = useMutation({
     mutationFn: () => deskApi.addNote(propertyId, booking.id, cat, text.trim()),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: deskKeys.all(propertyId) })
+      refreshPropertyViews(qc, propertyId)
       toast.success('Note added')
       onOpenChange(false)
     },

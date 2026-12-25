@@ -8,6 +8,7 @@ import { useActiveProperty } from '@/hooks/useActiveProperty'
 import { useNow } from '@/hooks/useNow'
 import { DeskDialog, Field, Panel, SectionLabel, deskInputClass, nativeSelectClass } from '@/components/desk/DeskUi'
 import { deskApi, deskKeys, type TimelineRoomType } from '@/lib/api/desk'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { apiErrorMessage } from '@/lib/api-error'
 import { hoursOptionLabel, inr, roomTypeLabel } from '@/lib/desk/labels'
 import { BAR_CLASS, BAR_LABEL, barLook, defaultAvailabilityDate, placeBars, type BarLook } from '@/lib/desk/timeline'
@@ -209,19 +210,24 @@ function TimelineRow({ rt, from, to, now, nowPct, onOutOfOrder }: {
         <span className="text-xs text-navy-600">
           {rt.count} rooms{rt.outOfOrder ? ` · ${rt.outOfOrder} out of order` : ''}{rt.paused ? ' · not selling' : ''}
         </span>
-        {rt.outOfOrder > 0 && rt.outOfOrderReason && <span className="text-xs text-warning-800">{rt.outOfOrderReason}</span>}
+        {rt.outOfOrder > 0 && rt.outOfOrderReason && (
+          <span className="text-xs text-warning-800" data-testid={`ooo-reason-${rt.type}`}>Out of order: {rt.outOfOrderReason}</span>
+        )}
         <button type="button" onClick={onOutOfOrder} aria-label={`Out of order: ${name}`} className="mt-0.5 self-start text-xs font-semibold text-primary-800 underline">
           Out of order…
         </button>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex gap-0.5" aria-label={`${name}: rooms free per hour`}>
+        <div className="flex gap-0.5" role="group" aria-label={`${name}: rooms free per hour`}>
           {rt.hours.map((h) => {
             const passed = new Date(h.at).getTime() + 3_600_000 <= now
+            const label = `${formatISTTime(h.at)}: ${h.free} of ${sellable} free${passed ? ' (passed)' : ''}`
             return (
               <span
                 key={h.at}
-                title={`${formatISTTime(h.at)}: ${h.free} of ${sellable} free`}
+                role="img"
+                aria-label={label}
+                title={label}
                 className={cn(
                   'flex h-[22px] flex-1 items-center justify-center rounded-[4px] text-[11px] font-bold',
                   h.free === 0 ? 'bg-error-100 text-error-800' : h.free === 1 ? 'bg-warning-100 text-warning-800' : 'bg-success-100 text-success-600',
@@ -269,7 +275,7 @@ function OutOfOrderModal({ propertyId, rt, onClose }: { propertyId: string; rt: 
   const m = useMutation({
     mutationFn: (count: number) => deskApi.setOutOfOrder(propertyId, rt.roomTypeId, count, count > 0 ? why.trim() : undefined),
     onSuccess: (_r, count) => {
-      qc.invalidateQueries({ queryKey: deskKeys.all(propertyId) })
+      refreshPropertyViews(qc, propertyId)
       toast.success(count ? `${count} ${name}${count > 1 ? 's' : ''} taken out of sale` : `${name} back in sale`)
       onClose()
     },

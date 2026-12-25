@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { useActiveProperty } from '@/hooks/useActiveProperty'
 import { DeskDialog, Panel, deskInputClass } from '@/components/desk/DeskUi'
 import { deskApi, deskKeys, type DayClosePreview } from '@/lib/api/desk'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { apiErrorMessage } from '@/lib/api-error'
 import { downloadCsv, toCsv } from '@/lib/desk/csv'
 import { inr } from '@/lib/desk/labels'
@@ -46,7 +47,7 @@ export function DayClosePage() {
   const close = useMutation({
     mutationFn: () => deskApi.closeDay(propertyId as string, date),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: deskKeys.all(propertyId) })
+      refreshPropertyViews(qc, propertyId)
       setConfirm(false)
       toast.success('Day closed · report emailed to the owner')
     },

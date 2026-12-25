@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Textarea } from '@/components/ui/textarea'
-import { deskApi, deskKeys, type DeskBooking } from '@/lib/api/desk'
+import { deskApi, type DeskBooking } from '@/lib/api/desk'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { apiErrorMessage } from '@/lib/api-error'
 import { inr } from '@/lib/desk/labels'
 import { validateReason } from '@/lib/desk/validation'
@@ -19,11 +20,13 @@ function copy(act: ReasonAct, b: DeskBooking) {
     return { title: `Reinstate ${guest}?`, body: 'Only if the guest has arrived. The owner is notified.', yes: 'Reinstate', need: true, done: `${guest} reinstated — check them in now` }
   }
   const walkIn = b.source === 'walk_in'
+  // Managers may not see amounts (the owner hides revenue): say "the full amount" then.
+  const amount = b.totalAmountPaise != null ? inr(b.totalAmountPaise) : null
   return {
     title: `Cancel and refund ${guest}?`,
     body: walkIn
-      ? `This walk-in is cancelled and its desk payment of ${inr(b.totalAmountPaise)} is reversed in the books. Hand the money back to the guest at the desk.`
-      : `Refund of ${inr(b.totalAmountPaise)} goes back to the original payment method in 5–7 days.`,
+      ? `This walk-in is cancelled and its desk payment${amount ? ` of ${amount}` : ''} is reversed in the books. Hand the money back to the guest at the desk.`
+      : `A full refund${amount ? ` of ${amount}` : ''} goes back to the original payment method in 5–7 days.`,
     yes: 'Cancel and refund',
     need: true,
     done: `${guest} cancelled · refund started`,
@@ -54,7 +57,7 @@ export function ReasonModal({ open, onOpenChange, propertyId, booking, act }: Pr
           ? deskApi.reinstate(propertyId, booking.id, reason)
           : deskApi.cancel(propertyId, booking.id, reason),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: deskKeys.all(propertyId) })
+      refreshPropertyViews(qc, propertyId)
       toast.success(c.done)
       onOpenChange(false)
     },

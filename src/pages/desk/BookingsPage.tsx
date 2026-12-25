@@ -8,7 +8,7 @@ import { useDeskActions } from '@/components/desk/desk-actions-context'
 import { ActionButton, Panel, StatusPill, WalkInBadge, deskInputClass, nativeSelectClass } from '@/components/desk/DeskUi'
 import { deskApi, deskKeys, type BookingSource, type DeskBooking } from '@/lib/api/desk'
 import { apiErrorMessage } from '@/lib/api-error'
-import { inr, maskedPhone, roomTypeLabel } from '@/lib/desk/labels'
+import { inr, inrOrDash, maskedPhone, roomTypeLabel } from '@/lib/desk/labels'
 import { isDue, nextAction, paymentLine } from '@/lib/desk/status'
 import { formatISTTime, istDateString, stayLabel } from '@/lib/ist'
 import { cn } from '@/lib/utils'
@@ -134,8 +134,11 @@ export function BookingsPage() {
                       {formatISTTime(b.checkInAt)} – {formatISTTime(b.checkOutAt)}
                     </td>
                     <td className="text-navy-700 md:px-2 md:py-2.5">{b.stayLabel ?? stayLabel(b.durationHours)}</td>
-                    <td className={cn('text-[13px] md:px-2 md:py-2.5', paymentLine(b) === 'Unpaid' ? 'font-bold text-warning-800' : 'text-navy-700')}>{paymentLine(b)}</td>
-                    <td className="font-semibold text-navy-900 md:px-2 md:py-2.5">{inr(b.totalAmountPaise)}</td>
+                    <td className={cn('text-[13px] md:px-2 md:py-2.5', paymentLine(b) === 'Unpaid' ? 'font-bold text-warning-800' : 'text-navy-700')}>
+                      {paymentLine(b)}
+                      {(b.amountDuePaise ?? 0) > 0 && <div className="text-xs font-bold text-warning-800">Due {inr(b.amountDuePaise)}</div>}
+                    </td>
+                    <td className="font-semibold text-navy-900 md:px-2 md:py-2.5">{inrOrDash(b.totalAmountPaise)}</td>
                     <td className="md:px-2 md:py-2.5"><StatusPill booking={b} now={now} /></td>
                     <td className="col-span-2 md:px-2 md:py-2.5 md:text-right">
                       {a && a.kind !== 'wait' && (

@@ -4,11 +4,13 @@ import { toast } from 'sonner'
 import { useActiveProperty } from '@/hooks/useActiveProperty'
 import { useNow } from '@/hooks/useNow'
 import { deskApi, deskKeys, type DeskBooking } from '@/lib/api/desk'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { apiErrorCode, apiErrorMessage } from '@/lib/api-error'
 import { formatDuration, formatISTTimeSmart } from '@/lib/ist'
 import { needsEarlyCheckoutConfirm, nextAction, timeLeftMs } from '@/lib/desk/status'
 import { DeskActionsContext, useInHouseRooms, type DeskActionsApi } from './desk-actions-context'
 import { CheckInModal } from './CheckInModal'
+import { CollectModal } from './CollectModal'
 import { DeskDialog } from './DeskUi'
 import { ExtendModal } from './ExtendModal'
 import { FormCModal, type FormCTarget } from './FormCModal'
@@ -26,6 +28,7 @@ type Modal =
   | { kind: 'note'; booking: DeskBooking }
   | { kind: 'formc'; target: FormCTarget }
   | { kind: 'extend'; booking: DeskBooking }
+  | { kind: 'collect'; booking: DeskBooking }
 
 export function DeskActionsProvider({ children }: { children: React.ReactNode }) {
   const { propertyId, isLive } = useActiveProperty()
@@ -40,14 +43,14 @@ export function DeskActionsProvider({ children }: { children: React.ReactNode })
     enabled: !!propertyId && isLive,
     refetchInterval: 60_000,
   })
-  const sampleRoomTypeId = today?.freeNow[0]?.roomTypeId
+  const requireId = today?.requireGuestId ?? true
 
   const close = useCallback(() => { setModal(null); setEarlyError(null) }, [])
 
   const checkOutM = useMutation({
     mutationFn: ({ b, early }: { b: DeskBooking; early: boolean }) => deskApi.checkOut(propertyId as string, b.id, early),
     onSuccess: (_r, { b }) => {
-      qc.invalidateQueries({ queryKey: deskKeys.all(propertyId) })
+      refreshPropertyViews(qc, propertyId)
       toast.success(`${b.guestName ?? 'Guest'} checked out${b.roomNumber ? ` of room ${b.roomNumber}` : ''}`)
       close()
     },
@@ -80,6 +83,7 @@ export function DeskActionsProvider({ children }: { children: React.ReactNode })
       addNote: (b) => setModal({ kind: 'note', booking: b }),
       recordFormC: (t) => setModal({ kind: 'formc', target: t }),
       extendStay: (b) => setModal({ kind: 'extend', booking: b }),
+      collect: (b) => setModal({ kind: 'collect', booking: b }),
       runNext: (b) => {
         const a = nextAction(b, Date.now())
         if (!a) return
@@ -111,10 +115,12 @@ export function DeskActionsProvider({ children }: { children: React.ReactNode })
             onOpenChange={onOpenChange}
             propertyId={propertyId}
             inHouse={inHouse}
-            sampleRoomTypeId={sampleRoomTypeId}
+            minHours={today?.minBookingHours}
+            maxHours={today?.maxStayHours}
+            requireId={requireId}
           />
           {modal?.kind === 'checkin' && (
-            <CheckInModal open onOpenChange={onOpenChange} propertyId={propertyId} booking={modal.booking} qrCode={modal.qrCode} inHouse={inHouse} />
+            <CheckInModal open onOpenChange={onOpenChange} propertyId={propertyId} booking={modal.booking} qrCode={modal.qrCode} inHouse={inHouse} requireId={requireId} />
           )}
           {modal?.kind === 'reason' && (
             <ReasonModal open onOpenChange={onOpenChange} propertyId={propertyId} booking={modal.booking} act={modal.act} />
@@ -122,6 +128,7 @@ export function DeskActionsProvider({ children }: { children: React.ReactNode })
           {modal?.kind === 'note' && <NoteModal open onOpenChange={onOpenChange} propertyId={propertyId} booking={modal.booking} />}
           {modal?.kind === 'formc' && <FormCModal open onOpenChange={onOpenChange} propertyId={propertyId} target={modal.target} />}
           {modal?.kind === 'extend' && <ExtendModal open onOpenChange={onOpenChange} propertyId={propertyId} booking={modal.booking} />}
+          {modal?.kind === 'collect' && <CollectModal open onOpenChange={onOpenChange} propertyId={propertyId} booking={modal.booking} />}
           {modal?.kind === 'early' && (
             <DeskDialog
               open

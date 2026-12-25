@@ -1,4 +1,4 @@
-import type { DeskBooking, DeskToday, FreeRoomRow } from '@/lib/api/desk'
+import type { DeskBooking, DeskToday, ExtensionQuote, FreeRoomRow } from '@/lib/api/desk'
 
 // Desk fixtures for tests. Times are relative to "now" so statuses are stable.
 const HOUR = 3_600_000
@@ -25,6 +25,8 @@ export function deskBooking(over: Partial<DeskBooking> = {}): DeskBooking {
     totalAmountPaise: 126000,
     status: 'confirmed',
     paymentStatus: 'success',
+    paymentMethod: 'online',
+    amountDuePaise: 0,
     roomNumber: null,
     formCStatus: 'not_needed',
     createdAt: iso(-24 * HOUR),
@@ -34,13 +36,13 @@ export function deskBooking(over: Partial<DeskBooking> = {}): DeskBooking {
 
 export const freeRoomsFixture: FreeRoomRow[] = [
   {
-    roomTypeId: 'rt-ac', type: 'ac', sellable: 6, free: 2, available: true,
+    roomTypeId: 'rt-ac', type: 'ac', sellable: 6, free: 2, available: true, minHours: 2, maxHours: 168,
     quote: {
       hours: 3, fullDays: 0, extraHours: 3, basePaise: 120000, capApplied: false, label: '3 h', gstRatePct: 5,
       gstPaise: 6000, totalPaise: 126000, commissionPct: 0, commissionPaise: 0, ownerEarningsPaise: 120000, capFromHours: 7,
     },
   },
-  { roomTypeId: 'rt-suite', type: 'suite', sellable: 2, free: 0, available: false, quote: null },
+  { roomTypeId: 'rt-suite', type: 'suite', sellable: 2, free: 0, available: false, quote: null, minHours: 2, maxHours: 168 },
 ]
 
 export function deskTodayFixture(): DeskToday {
@@ -62,5 +64,22 @@ export function deskTodayFixture(): DeskToday {
     latestHandover: null,
     counts: {},
     revenueTodayPaise: null,
+    requireGuestId: true,
+    minBookingHours: 2,
+    maxStayHours: 168,
+  }
+}
+
+/** Extension quote for a 3-hour stay: ₹400 + 5% GST per extra hour, room free for 4 more hours. */
+export function deskExtensionQuote(hours: number, maxHoursAvailable = 4): ExtensionQuote {
+  return {
+    hoursAdded: hours,
+    newTotalHours: 3 + hours,
+    amountPaise: hours * 40000,
+    gstPaise: hours * 2000,
+    totalPaise: hours * 42000,
+    maxHoursAvailable,
+    available: hours <= maxHoursAvailable,
+    newCheckOutAt: iso((3 + hours) * HOUR),
   }
 }

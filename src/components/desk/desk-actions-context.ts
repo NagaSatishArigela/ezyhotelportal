@@ -15,6 +15,8 @@ export interface DeskActionsApi {
   addNote: (b: DeskBooking) => void
   recordFormC: (t: FormCTarget) => void
   extendStay: (b: DeskBooking) => void
+  /** Take the amount due (amountDuePaise) at the desk. */
+  collect: (b: DeskBooking) => void
   /** Run the booking's next action (Check in / Check out / Reinstate / Call guest). */
   runNext: (b: DeskBooking) => void
   checkingOutId: string | null

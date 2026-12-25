@@ -11,6 +11,11 @@ export type PaymentStatus = 'pending' | 'success' | 'failed' | 'refunded'
 export type GuestIdType = 'aadhaar' | 'passport' | 'driving_licence' | 'voter_id' | 'other'
 export type FormCStatus = 'not_needed' | 'pending' | 'filed'
 export type DeskPaymentMethod = 'cash' | 'hotel_upi' | 'hotel_card'
+/** How a booking was paid: in the app (online) or at the desk. */
+export type BookingPaymentMethod = 'online' | DeskPaymentMethod
+/** Server-side permission names on a desk booking view (`allowedActions`). */
+export type DeskActionName =
+  | 'check_in' | 'check_out' | 'no_show' | 'reinstate' | 'cancel' | 'extend' | 'collect' | 'note' | 'form_c'
 export type NoteCategory = 'request' | 'complaint' | 'damage' | 'lost_item' | 'police' | 'other'
 
 export interface Quote {
@@ -45,15 +50,21 @@ export interface DeskBooking {
   guestCount: number
   guestName: string | null
   guestPhone: string | null
-  baseAmountPaise?: number
-  gstAmountPaise?: number
+  /** Money fields are null for managers when the owner hides revenue. */
+  baseAmountPaise?: number | null
+  gstAmountPaise?: number | null
   gstRatePct?: number | string | null
-  totalAmountPaise: number
+  totalAmountPaise: number | null
+  platformFeePaise?: number | null
   extensionAmountPaise?: number | null
+  /** Still to collect at the desk (e.g. an extension not yet paid). */
+  amountDuePaise?: number | null
   status: OwnerBookingStatus
   paymentStatus?: PaymentStatus
-  /** Desk payment method of a walk-in, when the list includes it. */
-  paymentMethod?: DeskPaymentMethod | null
+  /** 'online' for app payments, else the desk method. */
+  paymentMethod?: BookingPaymentMethod | null
+  /** What this user may do with the booking now (server rules for role and time). */
+  allowedActions?: DeskActionName[]
   roomNumber?: string | null
   checkedInAt?: string | null
   checkedOutAt?: string | null
@@ -172,6 +183,11 @@ export interface DeskToday {
   latestHandover: Handover | null
   counts: Record<string, number>
   revenueTodayPaise: number | null
+  /** Property setting: the desk must record the guest's ID at check-in. */
+  requireGuestId?: boolean
+  /** Hotel minimum stay (1, 2 or 3 h) and the longest stay, for the walk-in hours list. */
+  minBookingHours?: number
+  maxStayHours?: number
 }
 
 export interface FreeRoomRow {
@@ -181,6 +197,9 @@ export interface FreeRoomRow {
   free: number
   available: boolean
   quote: Quote | null
+  /** Stay limits for the walk-in picker (same on every row). */
+  minHours?: number
+  maxHours?: number
 }
 
 export interface TimelineBooking {
@@ -277,13 +296,44 @@ export interface WalkInBody {
   payment: DeskPaymentInput
 }
 
-export interface ExtensionQuote extends Partial<Quote> {
-  hours: number
+export interface ExtensionQuote {
+  hoursAdded: number
+  newTotalHours: number
+  amountPaise: number
+  gstPaise: number
+  totalPaise: number
+  /** Most extra hours the room is free for (and the 7-day limit allows). */
+  maxHoursAvailable: number
   available: boolean
-  newCheckOutAt?: string
-  amountPaise?: number
-  totalPaise?: number
+  newCheckOutAt: string
   message?: string
+}
+
+export interface ExtendResult {
+  booking: DeskBooking
+  extension: BookingExtension
+  deskPayment: DeskPayment | null
+  quote: ExtensionQuote
+}
+
+export interface ShiftTotals {
+  cashPaise: number
+  upiPaise: number
+  cardPaise: number
+}
+
+export interface HandoverView {
+  latest: Handover | null
+  myActions: BookingActivity[]
+  /** Start of the current shift (the last handover, else the business day start). */
+  since?: string
+  /** Desk money taken since `since`. */
+  shiftTotals?: ShiftTotals
+}
+
+export interface CollectResult {
+  booking?: DeskBooking
+  deskPayment?: DeskPayment
 }
 
 const base = (pid: string) => `/owner/properties/${pid}`
@@ -307,7 +357,7 @@ export const deskApi = {
     data(api.get<DeskTimeline>(`${base(pid)}/desk/timeline`, { params: { date } })),
 
   handover: (pid: string) =>
-    data(api.get<{ latest: Handover | null; myActions: BookingActivity[] }>(`${base(pid)}/desk/handover`)),
+    data(api.get<HandoverView>(`${base(pid)}/desk/handover`)),
   saveHandover: (pid: string, text: string) => data(api.post<Handover>(`${base(pid)}/desk/handover`, { text })),
   ackHandover: (pid: string, id: string) => data(api.post<Handover>(`${base(pid)}/desk/handover/${id}/ack`)),
 
@@ -340,15 +390,15 @@ export const deskApi = {
   extendQuote: (pid: string, id: string, hours: number) =>
     data(api.post<ExtensionQuote>(`${base(pid)}/bookings/${id}/extend/quote`, { hours })),
   extend: (pid: string, id: string, hours: number, payment: DeskPaymentInput) =>
-    data(api.post<BookingExtension>(`${base(pid)}/bookings/${id}/extend`, { hours, payment })),
+    data(api.post<ExtendResult>(`${base(pid)}/bookings/${id}/extend`, { hours, payment })),
+  /** Take the amount due (amountDuePaise) at the desk. The server sets the amount. */
+  collect: (pid: string, id: string, payment: DeskPaymentInput) =>
+    data(api.post<CollectResult>(`${base(pid)}/bookings/${id}/collect`, payment)),
 
   // ── Rooms ──
   setOutOfOrder: (pid: string, roomId: string, count: number, reason?: string) =>
     data(api.patch(`${base(pid)}/rooms/${roomId}/out-of-order`, { count, ...(reason ? { reason } : {}) })),
 
-  /** Public: the hotel's minimum and maximum stay for a room type (used by the walk-in hours list). */
-  stayLimits: (pid: string, roomTypeId: string, date: string) =>
-    data(api.get<{ minHours: number; maxHours: number }>(`/public/properties/${pid}/availability`, { params: { roomTypeId, date } })),
 }
 
 /** Query keys: everything for a property lives under ['desk', pid] so one invalidation refreshes the desk. */
@@ -363,5 +413,4 @@ export const deskKeys = {
   register: (pid: string | null, from: string, to: string) => ['desk', pid, 'register', from, to] as const,
   bookings: (pid: string | null, q: BookingsQuery) => ['desk', pid, 'bookings', q] as const,
   booking: (pid: string | null, id: string) => ['desk', pid, 'booking', id] as const,
-  stayLimits: (pid: string | null, roomTypeId: string) => ['desk', pid, 'stay-limits', roomTypeId] as const,
 }

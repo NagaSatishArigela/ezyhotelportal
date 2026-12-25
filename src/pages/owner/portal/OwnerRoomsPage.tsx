@@ -18,8 +18,9 @@ import {
   roomTypeLabel,
   rupeesFromPaise,
 } from '@/lib/pricing-rules'
-import { fmtDateTimeIST, istDateString } from '@/lib/ist'
+import { fmtDateTimeIST } from '@/lib/ist'
 import { deskApi, deskKeys } from '@/lib/api/desk'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { ErrorBlock, LoadingBlock, NoPropertyNotice, PageHeader, Panel, StatusChip } from './owner-ui'
 
 function sortRooms(rooms: OwnerRoom[]): OwnerRoom[] {
@@ -85,7 +86,7 @@ function RoomEditor({ propertyId, room, minBookingHours, onDone }: EditorProps) 
       }),
     onSuccess: () => {
       toast.success(`${roomTypeLabel(room.type)} rooms updated. New prices apply to new bookings.`)
-      qc.invalidateQueries({ queryKey: ['owner-rooms', propertyId] })
+      refreshPropertyViews(qc, propertyId)
       onDone()
     },
     onError: (err) => {
@@ -191,7 +192,7 @@ function RoomTypeCard({ propertyId, room, canEdit, minBookingHours }: {
     mutationFn: (paused: boolean) => ownerRoomsApi.setPaused(propertyId, room.id, paused),
     onSuccess: (_d, paused) => {
       toast.success(paused ? `${label} rooms are off sale. Existing bookings stay.` : `${label} rooms are on sale again.`)
-      qc.invalidateQueries({ queryKey: ['owner-rooms', propertyId] })
+      refreshPropertyViews(qc, propertyId)
     },
     onError: (err) => toast.error(apiErrorMessage(err, 'Could not change sales for this room type.')),
   })
@@ -250,17 +251,16 @@ export function OwnerRoomsPage() {
     queryFn: () => ownerSettingsApi.get(propertyId as string),
     enabled: !!propertyId && isOwner,
   })
-  // Managers can't read settings: the public stay limits carry the same minimum.
-  const firstRoomId = rooms?.[0]?.id
-  const { data: limits } = useQuery({
-    queryKey: deskKeys.stayLimits(propertyId, firstRoomId ?? ''),
-    queryFn: () => deskApi.stayLimits(propertyId as string, firstRoomId as string, istDateString()),
-    enabled: !!propertyId && !isOwner && !!firstRoomId,
+  // Managers can't read settings: the desk's today view carries the same minimum.
+  const { data: today } = useQuery({
+    queryKey: deskKeys.today(propertyId),
+    queryFn: () => deskApi.today(propertyId as string),
+    enabled: !!propertyId && !isOwner,
   })
 
   if (!propertyId) return <NoPropertyNotice />
 
-  const minStay = normaliseMinStay(isOwner ? settings?.minBookingHours : limits?.minHours)
+  const minStay = normaliseMinStay(isOwner ? settings?.minBookingHours : today?.minBookingHours)
   const list = sortRooms(rooms ?? [])
 
   return (
