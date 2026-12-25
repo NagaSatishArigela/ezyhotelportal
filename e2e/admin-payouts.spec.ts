@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin } from './support/mock-session'
 import type { AdminPayoutBatch, AdminPayoutItem } from '../src/lib/api/adminPayouts'
 
 function makeBatch(overrides: Partial<AdminPayoutBatch> & { id: string }): AdminPayoutBatch {
@@ -128,6 +129,7 @@ async function mockAdminPayoutsApi(page: Page) {
 }
 
 async function loginAsAdmin(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')

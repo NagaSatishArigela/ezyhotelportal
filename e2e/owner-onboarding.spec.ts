@@ -10,6 +10,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin } from './support/mock-session'
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -83,6 +84,7 @@ async function setupApiMocks(page: Page) {
 }
 
 async function loginAsOwner(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.getByTestId('email-input').fill('owner@demo.com')
   await page.getByTestId('password-input').fill('demo1234')

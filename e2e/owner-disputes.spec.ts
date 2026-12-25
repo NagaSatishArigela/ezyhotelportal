@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin } from './support/mock-session'
 import type { OwnerDisputeListItem } from '../src/lib/api/ownerDisputes'
 
 const BASE_ITEMS: OwnerDisputeListItem[] = [
@@ -60,6 +61,7 @@ async function mockOwnerDisputesApi(page: Page, items: OwnerDisputeListItem[]) {
 }
 
 async function loginAsOwner(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')

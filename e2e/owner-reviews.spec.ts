@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin } from './support/mock-session'
 import type { ReviewListItem, PropertyRatingSummary } from '../src/lib/api/ownerReviews'
 
 const replyWindowEnd = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString()
@@ -133,6 +134,7 @@ async function mockOwnerReviewsApi(page: Page, reviews: ReviewListItem[]) {
 }
 
 async function loginAsOwner(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')

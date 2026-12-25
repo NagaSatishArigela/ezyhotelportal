@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FieldWrapper } from '@/components/shared/FieldWrapper'
 import { cn } from '@/lib/utils'
+import { loginErrorMessage } from '@/lib/login-error'
 
 const loginSchema = z.object({
   email:      z.string().email('Enter a valid email address'),
@@ -74,7 +75,7 @@ export function LoginPage() {
       // Owner / manager: route by the active property's status
       navigate({ to: partnerLandingPath(user) })
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Login failed')
+      toast.error(loginErrorMessage(err))
       setApiError(true)
     }
   }

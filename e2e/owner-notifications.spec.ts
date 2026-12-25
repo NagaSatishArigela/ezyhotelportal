@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin } from './support/mock-session'
 import type { OwnerNotification, NotificationsListResult } from '../src/lib/api/ownerNotifications'
 
 function makeNotification(overrides: Partial<OwnerNotification> & { id: string }): OwnerNotification {
@@ -58,6 +59,7 @@ async function mockNotificationsApi(page: Page, unreadCount = 2) {
 }
 
 async function loginAsOwner(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')

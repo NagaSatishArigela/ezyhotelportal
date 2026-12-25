@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin } from './support/mock-session'
 import type { ReviewListItem } from '../src/lib/api/adminReviews'
 
 function makeReview(overrides: Partial<ReviewListItem> & { id: string }): ReviewListItem {
@@ -98,6 +99,7 @@ async function mockAdminReviewsApi(page: Page, _flagged: ReviewListItem[], allRe
 }
 
 async function loginAsAdmin(page: Page) {
+  await mockDemoLogin(page)
   await page.goto('/login')
   await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
   await page.goto('/login')

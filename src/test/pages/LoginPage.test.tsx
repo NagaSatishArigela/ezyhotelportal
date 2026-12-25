@@ -159,3 +159,15 @@ describe('LoginPage', () => {
     expect(input.type).toBe('password')
   })
 })
+
+describe('loginErrorMessage', () => {
+  it('turns HTTP errors into plain sign-in messages', async () => {
+    const { AxiosError } = await import('axios')
+    const { loginErrorMessage } = await import('@/lib/login-error')
+    const res = (status: number, data: unknown) =>
+      new AxiosError('Request failed', 'ERR', undefined, undefined, { status, data, statusText: '', headers: {}, config: {} as never })
+    expect(loginErrorMessage(res(401, { error: { message: 'Invalid credentials' } }))).toBe('Invalid email or password.')
+    expect(loginErrorMessage(res(429, { error: 'ThrottlerException: Too Many Requests' }))).toMatch(/Too many sign-in attempts/)
+    expect(loginErrorMessage(new Error('Unable to load your account status.'))).toBe('Unable to load your account status.')
+  })
+})

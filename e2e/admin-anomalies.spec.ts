@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin } from './support/mock-session'
 import type {
   Anomaly,
   AdminAnomalyListItem,
@@ -305,6 +306,7 @@ async function mockAdminAnomaliesApi(page: Page, anomalies: Anomaly[], bookings:
 }
 
 async function loginAsAdmin(page: Page) {
+  await mockDemoLogin(page)
   await page.route('**/api/admin/properties**', async (route) => {
     await route.fulfill({ json: { items: [], total: 0, page: 1, limit: 20 } })
   })

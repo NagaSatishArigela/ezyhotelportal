@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin } from './support/mock-session'
 import type { AdminPropertyDetail, PropertyQueueItem, PropertyStatus } from '../src/lib/api/adminProperties'
 
 const QUEUE_ITEMS: PropertyQueueItem[] = [
@@ -166,6 +167,7 @@ async function mockAdminPropertiesApi(page: Page) {
 
 test.describe('Admin — Property moderation', () => {
   test.beforeEach(async ({ page }) => {
+    await mockDemoLogin(page)
     await mockAdminPropertiesApi(page)
 
     await page.goto('/login')

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockDemoLogin } from './support/mock-session'
 import type {
   AdminBooking,
   AdminBookingAdminAction,
@@ -267,6 +268,7 @@ async function mockAdminBookingsApi(page: Page, bookings: AdminBooking[]) {
 }
 
 async function loginAsAdmin(page: Page) {
+  await mockDemoLogin(page)
   // Admin lands on /admin/verification first, which calls the properties queue API —
   // mock it so an unmocked 401 doesn't trigger logout and redirect back to /login.
   await page.route('**/api/admin/properties**', async (route) => {

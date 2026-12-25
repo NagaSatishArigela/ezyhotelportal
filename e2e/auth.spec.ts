@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test'
+import { mockDemoLogin } from './support/mock-session'
 
 test.describe('Auth — Login flows', () => {
   test.beforeEach(async ({ page }) => {
+    await mockDemoLogin(page)
     // Clear persisted auth before each test
     await page.goto('/login')
     await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
@@ -74,7 +76,7 @@ test.describe('Auth — Login flows', () => {
     await expect(page.getByText('owner@demo.com')).toBeVisible()
   })
 
-  test('authenticated user visiting /login → redirected away', async ({ page }) => {
+  test('a full page reload signs the user out (tokens are memory-only)', async ({ page }) => {
     // Admin lands on /admin/verification, which calls the live properties API —
     // mock it so an unmocked 401 doesn't trigger logout and redirect back to /login.
     await page.route('**/api/admin/properties**', async (route) => {
@@ -87,9 +89,10 @@ test.describe('Auth — Login flows', () => {
     await page.getByTestId('login-button').click()
     await expect(page).toHaveURL('/admin/verification', { timeout: 5000 })
 
-    // Now try to visit login again
+    // A reload drops the in-memory tokens, so the sign-in page shows again.
     await page.goto('/login')
-    await expect(page).not.toHaveURL('/login')
+    await expect(page).toHaveURL('/login')
+    await expect(page.getByTestId('login-button')).toBeVisible()
   })
 
   test('unauthenticated user visiting /owner/dashboard → redirected to /login', async ({ page }) => {
