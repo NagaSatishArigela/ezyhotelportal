@@ -5,8 +5,7 @@
  * Playwright provides a fresh browser context per test (empty localStorage),
  * so there is no per-test addInitScript cleanup.
  *
- * JS-level mocks already in portal-api.ts (no page.route needed):
- *   verifyIFSC, verifyPincode (photos and documents go through the mocked upload URL)
+ * The IFSC directory, pincode lookup and uploads are answered by page.route mocks below.
  */
 
 import { test, expect, type Page } from '@playwright/test'
@@ -116,6 +115,18 @@ async function setupApiMocks(page: Page) {
   await page.route('https://uploads.test/**', async (route) => { await route.fulfill({ status: 200, body: '' }) })
   await page.route('https://cdn.test/**', async (route) => {
     await route.fulfill({ status: 200, contentType: 'image/png', body: PNG })
+  })
+
+  // The wizard looks IFSC codes up in Razorpay's public directory: answer it
+  // here so the tests don't depend on the live service.
+  const IFSC: Record<string, { BANK: string; BRANCH: string; CITY: string }> = {
+    SBIN0001234: { BANK: 'State Bank of India', BRANCH: 'MG Road', CITY: 'Bengaluru' },
+    HDFC0001234: { BANK: 'HDFC Bank', BRANCH: 'Connaught Place', CITY: 'New Delhi' },
+  }
+  await page.route('https://ifsc.razorpay.com/**', async (route) => {
+    const code = new URL(route.request().url()).pathname.slice(1).toUpperCase()
+    const row = IFSC[code]
+    await route.fulfill(row ? { json: { ...row, IFSC: code } } : { status: 404, json: 'Not Found' })
   })
 
   // Reopening a saved application reads its draft (nothing saved yet here).
@@ -403,7 +414,7 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await expect(page.getByPlaceholder('Auto-filled from IFSC')).toHaveValue(
       'State Bank of India', { timeout: 3000 }
     )
-    // The branch line comes from the live IFSC directory, which the test can't reach.
+    await expect(page.getByText(/MG Road/)).toBeVisible()
   })
 
   test('bank step asks the owner to check the details and claims no verification', async ({ page }) => {
