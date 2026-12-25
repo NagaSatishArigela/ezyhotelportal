@@ -264,6 +264,9 @@ test.describe('Happy Path — Owner Onboarding', () => {
 
     await page.locator('input[name="tdsConsent"]').check()
     await expect(page.locator('input[name="tdsConsent"]')).toBeChecked()
+    await page.getByPlaceholder('ABCDE1234F').fill('ABCDE1234F')
+    await page.locator('input[name="tcAccepted"]').check()
+    await page.locator('input[name="formCAcknowledged"]').check()
 
     await page.getByRole('button', { name: /Continue/ }).click()
     await expect(page).toHaveURL('/owner/onboarding/step7', { timeout: 8000 })
