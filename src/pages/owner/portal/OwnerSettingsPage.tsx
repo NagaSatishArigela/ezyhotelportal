@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/select'
 import { useActiveProperty } from '@/hooks/useActiveProperty'
 import { ownerSettingsApi, type OwnerSettings } from '@/lib/api/ownerSettings'
 import { apiErrorMessage } from '@/lib/api-error'
+import { refreshPropertyViews } from '@/lib/desk/invalidate'
 import { CLEANING_BUFFER_OPTIONS, MIN_STAY_OPTIONS, bufferTradeoffNote } from '@/lib/pricing-rules'
 import { MIN_AGES, settingsSchema, settingsToForm, settingsToPayload, type SettingsForm } from '@/lib/owner-settings-form'
 import { ErrorBlock, LoadingBlock, NoPropertyNotice, OwnerOnlyNotice, PageHeader, Panel, PanelTitle } from './owner-ui'
@@ -43,6 +44,8 @@ function SettingsFormView({ propertyId, settings }: { propertyId: string; settin
       toast.success('Settings saved')
       qc.setQueryData(['owner-settings', propertyId], updated)
       reset(settingsToForm(updated))
+      // The desk reads requireGuestId and the minimum stay from desk/today.
+      refreshPropertyViews(qc, propertyId)
     },
     onError: (err) => toast.error(apiErrorMessage(err, 'Could not save settings. Please try again.')),
   })
