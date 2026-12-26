@@ -176,4 +176,19 @@ describe('loginErrorMessage', () => {
     expect(loginErrorMessage(res(429, { error: 'ThrottlerException: Too Many Requests' }))).toMatch(/Too many sign-in attempts/)
     expect(loginErrorMessage(new Error('Unable to load your account status.'))).toBe('Unable to load your account status.')
   })
+
+  it('has no demo sign-ins in a normal build', () => {
+    renderLogin()
+    expect(screen.queryByTestId('demo-logins')).not.toBeInTheDocument()
+  })
+
+  it('signs in with one tap on a role in a demo build', async () => {
+    vi.stubEnv('VITE_DEMO_LOGINS', 'true')
+    vi.stubEnv('VITE_DEMO_PASSWORD', 'Demo@2026x')
+    loginMock.mockResolvedValue(loginResult({ id: 'u1', name: 'Front Desk', email: 'frontdesk@ezyhotels.com', role: 'owner' } as PortalLoginResult['user']))
+    renderLogin()
+    await userEvent.click(screen.getByTestId('demo-login-staff'))
+    await waitFor(() => expect(loginMock).toHaveBeenCalledWith('frontdesk@ezyhotels.com', 'Demo@2026x'))
+    vi.unstubAllEnvs()
+  })
 })

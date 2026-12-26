@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { AlertTriangle, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge, type BadgeProps } from '@/components/ui/badge'
+import { ReviewPhotos } from '@/components/admin/ReviewPhotos'
 import { FilePreview } from '@/components/shared/FilePreview'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
@@ -203,12 +204,7 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
 
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-navy-500 mb-2">Photos ({detail.photos.length})</p>
-              <div className="flex flex-wrap gap-2">
-                {detail.photos.map((photo) => (
-                  <span key={photo.id} className="rounded-full bg-navy-100 px-3 py-1 text-xs text-navy-600">{photo.category}</span>
-                ))}
-                {detail.photos.length === 0 && <span className="text-sm text-navy-500">No photos uploaded</span>}
-              </div>
+              <ReviewPhotos photos={detail.photos} />
             </div>
 
             {compliance ? (

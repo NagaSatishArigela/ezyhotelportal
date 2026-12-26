@@ -85,9 +85,11 @@ jobs:
       - name: Generate per-run secrets and seed passwords
         run: |
           gen() { openssl rand -hex "$1"; }
-          for name in SEED_ADMIN_PASSWORD SEED_OWNER_PASSWORD SEED_SUPPORT_PASSWORD; do
-            value="Qa$(gen 8)1"
-            echo "::add-mask::$value"
+          # One password for every demo account: the demo seed below gives it
+          # to all of them, and the demo portal's one-tap sign-ins use it.
+          value="Qa$(gen 8)1"
+          echo "::add-mask::$value"
+          for name in SEED_ADMIN_PASSWORD SEED_OWNER_PASSWORD SEED_SUPPORT_PASSWORD SEED_DEMO_PASSWORD VITE_DEMO_PASSWORD; do
             echo "$name=$value" >> "$GITHUB_ENV"
           done
           # The live specs sign in as this test-only guest with a fixed password.
@@ -151,6 +153,18 @@ jobs:
           done
           echo "server did not start"; tail -100 "$RUNNER_TEMP/server.log"; exit 1
 
+      - name: Seed the demo accounts and hotels (npm run seed:demo)
+        working-directory: server
+        run: |
+          set -a; . ./.env; set +a
+          # Older servers have no demo seed: the demo sign-in tests then skip.
+          if grep -q '"seed:demo"' package.json; then
+            DEMO_API_URL=http://localhost:4000 npm run seed:demo
+            echo "DEMO_SEEDED=true" >> "$GITHUB_ENV"
+          else
+            echo "This server has no seed:demo; skipping the demo accounts."
+          fi
+
       - name: Install the portal and Chromium
         working-directory: portal
         run: |
@@ -167,6 +181,8 @@ jobs:
           LIVE_SERVER_LOG: ${{ runner.temp }}/server.log
           PW_SCREENSHOT: 'on'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/live
+          # A demo build: the login page shows the one-tap role sign-ins.
+          VITE_DEMO_LOGINS: ${{ env.DEMO_SEEDED || 'false' }}
         run: npx playwright test --project=live --project=live-phone --retries=1 --reporter=line,html --output=test-results/live
 
       - name: Run the mocked browser tests (admin, support, super admin, owner pages)
@@ -188,7 +204,7 @@ jobs:
         working-directory: portal
         run: |
           for f in $(find test-results -name error-context.md | head -12); do
-            echo "::group::$f"; head -80 "$f"; echo "::endgroup::"
+            echo "::group::$f"; head -220 "$f"; echo "::endgroup::"
           done
 
       - name: Upload the report and screenshots
