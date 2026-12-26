@@ -115,6 +115,8 @@ async function openReview(page: Page, propertyId: string) {
 
 // ── The journey ─────────────────────────────────────────────────────────
 
+test.use({ actionTimeout: 20_000 })
+
 test('a new hotel goes from sign-up to live, with a round of changes', async ({ page }) => {
   test.setTimeout(300_000)
   const run = String(Date.now()).slice(-8)
@@ -149,7 +151,7 @@ test('a new hotel goes from sign-up to live, with a round of changes', async ({ 
   // Step 2: the hotel.
   await page.getByPlaceholder('e.g. The Park Suites').fill(hotel)
   await page.getByLabel('Office Reception mobile number').fill('9876500011')
-  await page.getByRole('button', { name: 'Hotel', exact: true }).click()
+  await page.getByRole('button', { name: 'Hotels', exact: true }).click()
   await page.getByPlaceholder('Building, street, locality').fill('8 Beach Road, Lawsons Bay Colony')
   await page.getByPlaceholder('Landmark area, sector, or nearby directions').fill('Near Kailasagiri ropeway')
   const pin = page.getByPlaceholder('6 digits')

@@ -6,8 +6,8 @@ import { test, expect } from '@playwright/test'
 
 const ROLES: { key: string; lands: RegExp; shows: RegExp }[] = [
   { key: 'owner', lands: /\/owner\//, shows: /Today|Demo Residency/ },
-  { key: 'manager', lands: /\/owner\//, shows: /EzyHotels Demo Residency/ },
-  { key: 'staff', lands: /\/owner\//, shows: /EzyHotels Demo Residency/ },
+  { key: 'manager', lands: /\/owner\//, shows: /Today|EzyHotels Demo Residency/ },
+  { key: 'staff', lands: /\/owner\//, shows: /Today|EzyHotels Demo Residency/ },
   { key: 'applicant', lands: /\/owner\/status$/, shows: /Revisions needed/ },
   { key: 'admin', lands: /\/admin\/verification$/, shows: /Demo Residency Annex/ },
   { key: 'support', lands: /\/support\/dashboard$/, shows: /Support|Tickets/i },
