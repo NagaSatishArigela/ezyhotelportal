@@ -157,7 +157,13 @@ jobs:
         working-directory: server
         run: |
           set -a; . ./.env; set +a
-          DEMO_API_URL=http://localhost:4000 npm run seed:demo
+          # Older servers have no demo seed: the demo sign-in tests then skip.
+          if grep -q '"seed:demo"' package.json; then
+            DEMO_API_URL=http://localhost:4000 npm run seed:demo
+            echo "DEMO_SEEDED=true" >> "$GITHUB_ENV"
+          else
+            echo "This server has no seed:demo; skipping the demo accounts."
+          fi
 
       - name: Install the portal and Chromium
         working-directory: portal
@@ -176,7 +182,7 @@ jobs:
           PW_SCREENSHOT: 'on'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/live
           # A demo build: the login page shows the one-tap role sign-ins.
-          VITE_DEMO_LOGINS: 'true'
+          VITE_DEMO_LOGINS: ${{ env.DEMO_SEEDED || 'false' }}
         run: npx playwright test --project=live --project=live-phone --retries=1 --reporter=line,html --output=test-results/live
 
       - name: Run the mocked browser tests (admin, support, super admin, owner pages)

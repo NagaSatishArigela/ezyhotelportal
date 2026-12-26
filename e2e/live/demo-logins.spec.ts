@@ -15,7 +15,7 @@ const ROLES: { key: string; lands: RegExp; shows: RegExp }[] = [
 ]
 
 test.describe('demo sign-ins', () => {
-  test.skip(!process.env.VITE_DEMO_PASSWORD, 'Only for a demo build (VITE_DEMO_LOGINS and VITE_DEMO_PASSWORD).')
+  test.skip(process.env.VITE_DEMO_LOGINS !== 'true' || !process.env.VITE_DEMO_PASSWORD, 'Only for a demo build seeded with npm run seed:demo.')
 
   for (const r of ROLES) {
     test(`one tap signs in as ${r.key}`, async ({ page }) => {
