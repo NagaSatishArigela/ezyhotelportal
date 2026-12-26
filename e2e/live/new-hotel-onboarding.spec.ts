@@ -253,7 +253,7 @@ test('a new hotel goes from sign-up to live, with a round of changes', async ({ 
   for (const step of [2, 3]) await continueTo(page, step)
   await heading(page, 'Media & gallery')
   await page.getByLabel('Reception / lobby photo files', { exact: true }).setInputFiles(photo('reception', [200, 70, 120]))
-  await expect(page.getByText('1 photo(s) uploaded').nth(1)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: 'Preview Reception / lobby photo' }).first()).toBeVisible({ timeout: 20_000 })
   await shot(page, '12-reception-photo-added')
   for (const step of [4, 5, 6, 7]) await continueTo(page, step)
   await page.getByRole('checkbox').last().check()

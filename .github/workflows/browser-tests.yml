@@ -198,7 +198,7 @@ jobs:
         working-directory: portal
         run: |
           for f in $(find test-results -name error-context.md | head -12); do
-            echo "::group::$f"; head -80 "$f"; echo "::endgroup::"
+            echo "::group::$f"; head -220 "$f"; echo "::endgroup::"
           done
 
       - name: Upload the report and screenshots
