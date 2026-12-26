@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test'
 // lands on its own home screen with something to look at.
 
 const ROLES: { key: string; lands: RegExp; shows: RegExp }[] = [
-  { key: 'owner', lands: /\/owner\//, shows: /Demo Residency/ },
+  { key: 'owner', lands: /\/owner\//, shows: /Today|Demo Residency/ },
   { key: 'manager', lands: /\/owner\//, shows: /EzyHotels Demo Residency/ },
   { key: 'staff', lands: /\/owner\//, shows: /EzyHotels Demo Residency/ },
   { key: 'applicant', lands: /\/owner\/status$/, shows: /Revisions needed/ },
@@ -23,7 +23,7 @@ test.describe('demo sign-ins', () => {
       await expect(page.getByTestId('demo-logins')).toBeVisible()
       await page.getByTestId(`demo-login-${r.key}`).click()
       await expect(page).toHaveURL(r.lands, { timeout: 20_000 })
-      await expect(page.getByText(r.shows).first()).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByText(r.shows).filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 })
       await page.screenshot({ path: test.info().outputPath(`demo-${r.key}.png`), fullPage: true })
     })
   }

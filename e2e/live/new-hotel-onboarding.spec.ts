@@ -62,7 +62,8 @@ function latestOtp(after: number, phone: string): string | null {
   const lines = readFileSync(SERVER_LOG, 'utf8').split('\n').slice(after)
   for (let i = lines.length - 1; i >= 0; i--) {
     const m = /\[DEV\] OTP for (\S+): (\d{6})/.exec(lines[i])
-    if (m && m[1].endsWith(phone.slice(-4))) return m[2]
+    // The log masks the number to its first and last two digits.
+    if (m && m[1].startsWith(phone.slice(0, 2)) && m[1].endsWith(phone.slice(-2))) return m[2]
   }
   return null
 }
