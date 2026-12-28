@@ -203,7 +203,8 @@ export function PlatformDirectoryPage({ kind }: { kind: 'users' | 'properties' }
                   <td>{h.owner?.name ?? h.owner?.email ?? h.ownerId}</td>
                   <td>{h.status}</td>
                   <td>{h.commissionPct == null ? 'Platform rate' : `${h.commissionPct}% (own rate)`}</td>
-                  <td><HotelGstToggle hotel={h} /></td>
+                  {/* An older server doesn't send GST registration yet. */}
+                  <td>{h.gstRegistered === undefined ? '—' : <HotelGstToggle hotel={h} />}</td>
                   <td>
                     <Button variant="outline" onClick={() => setRateFor(h)} aria-label={`Set commission for ${h.name}`}>
                       Set commission

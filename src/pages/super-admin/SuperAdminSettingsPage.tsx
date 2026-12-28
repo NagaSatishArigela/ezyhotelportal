@@ -87,7 +87,13 @@ function toForm(s: PlatformSettings): SettingsForm {
   }
 }
 
-function toPayload(v: SettingsForm): UpdateSettingsPayload {
+/** `serverHasGstRules`: an older server has no TCS or commission-GST settings and would refuse them. */
+function toPayload(v: SettingsForm, serverHasGstRules = true): UpdateSettingsPayload {
+  const { tcsPct, commissionGstPct, ...rest } = toPayloadAll(v)
+  return serverHasGstRules ? { ...rest, tcsPct, commissionGstPct } : rest
+}
+
+function toPayloadAll(v: SettingsForm): UpdateSettingsPayload {
   return {
     commissionPct: v.commissionPct,
     payoutDayOfWeek: v.payoutDayOfWeek,
@@ -144,7 +150,7 @@ export function SuperAdminSettingsPage() {
     onError: (err: Error) => toast.error(err.message || 'Failed to save settings'),
   })
 
-  const onSubmit = (values: SettingsForm) => save.mutate(toPayload(values))
+  const onSubmit = (values: SettingsForm) => save.mutate(toPayload(values, data?.tcsPct != null))
   const basis: SettingsForm['gstHourlyBasis'] = watch('gstHourlyBasis') ?? 'charged_amount'
 
   return (
@@ -246,7 +252,7 @@ export function SuperAdminSettingsPage() {
             </div>
           </SectionCard>
 
-          <SectionCard
+          {data?.tcsPct != null && <SectionCard
             title="Who pays GST, TCS and GST on commission"
             subtitle="A GST-registered hotel pays the GST on its app bookings, and EzyHotels collects TCS from it. For a hotel that isn't registered, EzyHotels pays the GST (section 9(5)). Set each hotel's registration in the hotel directory."
           >
@@ -258,7 +264,7 @@ export function SuperAdminSettingsPage() {
                 <Input {...register('commissionGstPct', { valueAsNumber: true })} type="number" step="0.01" min={0} max={28} aria-label="GST on commission (%)" data-testid="commission-gst-input" />
               </FieldWrapper>
             </div>
-          </SectionCard>
+          </SectionCard>}
 
           {data && (
             <p className="text-xs text-navy-400">
