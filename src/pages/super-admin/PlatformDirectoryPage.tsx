@@ -11,6 +11,7 @@ import { HotelTeamPage } from '@/pages/owner/HotelTeamPage'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { HotelCommissionEditor } from './HotelCommissionEditor'
+import { HotelGstToggle } from './HotelGstToggle'
 interface PlatformUser {
   id: string
   name: string | null
@@ -29,6 +30,7 @@ interface PlatformHotel {
   owner?: { name: string | null; email: string }
   /** The hotel's own commission rate; null = the platform rate. */
   commissionPct?: number | null
+  gstRegistered?: boolean
 }
 const userSchema = z.object({
   globalRole: z.enum(['USER', 'ADMIN', 'SUPPORT', 'SUPER_ADMIN']),
@@ -154,6 +156,7 @@ export function PlatformDirectoryPage({ kind }: { kind: 'users' | 'properties' }
               <th>{kind === 'users' ? 'Platform / hotel roles' : 'Owner'}</th>
               <th>Status</th>
               {kind === 'properties' && <th>Commission</th>}
+              {kind === 'properties' && <th>GST</th>}
               <th>Actions</th>
             </tr>
           </thead>
@@ -200,6 +203,7 @@ export function PlatformDirectoryPage({ kind }: { kind: 'users' | 'properties' }
                   <td>{h.owner?.name ?? h.owner?.email ?? h.ownerId}</td>
                   <td>{h.status}</td>
                   <td>{h.commissionPct == null ? 'Platform rate' : `${h.commissionPct}% (own rate)`}</td>
+                  <td><HotelGstToggle hotel={h} /></td>
                   <td>
                     <Button variant="outline" onClick={() => setRateFor(h)} aria-label={`Set commission for ${h.name}`}>
                       Set commission

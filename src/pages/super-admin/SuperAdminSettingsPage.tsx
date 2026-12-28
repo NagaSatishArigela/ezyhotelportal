@@ -38,6 +38,8 @@ const settingsSchema = z
     gstLowPct: num().min(0, 'Min 0%').max(28, 'Max 28%'),
     gstHighPct: num().min(0, 'Min 0%').max(28, 'Max 28%'),
     gstHourlyBasis: z.enum(['room_day_price', 'charged_amount']),
+    tcsPct: num().min(0, 'Min 0%').max(5, 'Max 5%'),
+    commissionGstPct: num().min(0, 'Min 0%').max(28, 'Max 28%'),
     walkInCommissionPct: num().min(0, 'Min 0%').max(30, 'Max 30%'),
     festivalMaxRaisePct: num().int('Whole percent only').min(1, 'Min 1%').max(100, 'Max 100%'),
     festivalPresetPercentsText: z.string(),
@@ -76,7 +78,9 @@ function toForm(s: PlatformSettings): SettingsForm {
     gstThresholdRupees: Math.round(n(s.gstThresholdPaise, 750_000) / 100),
     gstLowPct: n(s.gstLowPct, 5),
     gstHighPct: n(s.gstHighPct, 18),
-    gstHourlyBasis: s.gstHourlyBasis ?? 'room_day_price',
+    gstHourlyBasis: s.gstHourlyBasis ?? 'charged_amount',
+    tcsPct: n(s.tcsPct, 0.5),
+    commissionGstPct: n(s.commissionGstPct, 18),
     walkInCommissionPct: n(s.walkInCommissionPct, 0),
     festivalMaxRaisePct: n(s.festivalMaxRaisePct, 50),
     festivalPresetPercentsText: (s.festivalPresetPercents ?? [10, 20, 30]).join(', '),
@@ -98,6 +102,8 @@ function toPayload(v: SettingsForm): UpdateSettingsPayload {
     gstLowPct: v.gstLowPct,
     gstHighPct: v.gstHighPct,
     gstHourlyBasis: v.gstHourlyBasis,
+    tcsPct: v.tcsPct,
+    commissionGstPct: v.commissionGstPct,
     walkInCommissionPct: v.walkInCommissionPct,
     festivalMaxRaisePct: v.festivalMaxRaisePct,
     festivalPresetPercents: parsePercents(v.festivalPresetPercentsText) as number[],
@@ -106,9 +112,9 @@ function toPayload(v: SettingsForm): UpdateSettingsPayload {
 
 const GST_BASIS_HELP: Record<SettingsForm['gstHourlyBasis'], string> = {
   room_day_price:
-    "The threshold is tested against the room's full-day price, even for a 3-hour stay: a room priced above the threshold pays the higher rate on every stay. Default until the CA confirms.",
+    "The threshold is tested against the room's full-day price, even for a 3-hour stay. Government rules test the value actually charged, so use this only if your CA advises it.",
   charged_amount:
-    'The threshold is tested against what the guest is charged per day, so short stays on expensive rooms usually fall in the lower slab.',
+    'Government rules: the threshold is tested against the value actually charged per room per day, so a short stay on an expensive room usually falls in the lower slab.',
 }
 
 export function SuperAdminSettingsPage() {
@@ -139,7 +145,7 @@ export function SuperAdminSettingsPage() {
   })
 
   const onSubmit = (values: SettingsForm) => save.mutate(toPayload(values))
-  const basis: SettingsForm['gstHourlyBasis'] = watch('gstHourlyBasis') ?? 'room_day_price'
+  const basis: SettingsForm['gstHourlyBasis'] = watch('gstHourlyBasis') ?? 'charged_amount'
 
   return (
     <div className="space-y-6" data-testid="super-admin-settings-page">
@@ -217,7 +223,7 @@ export function SuperAdminSettingsPage() {
             </div>
           </SectionCard>
 
-          <SectionCard title="GST on room charges" subtitle="Saved on every booking. Final rules to be confirmed by the CA.">
+          <SectionCard title="GST on room charges" subtitle="Set to government rules (5% up to ₹7,500 per room per day, 18% above). Saved on every booking, so a change applies to new bookings only.">
             <div className="grid gap-5 sm:grid-cols-3">
               <FieldWrapper label="Threshold per day (₹)" hint="At or below: lower rate" error={errors.gstThresholdRupees?.message} required>
                 <Input {...register('gstThresholdRupees', { valueAsNumber: true })} type="number" step={1} min={0} prefix="₹" aria-label="GST threshold per day (₹)" data-testid="gst-threshold-input" />
@@ -231,12 +237,26 @@ export function SuperAdminSettingsPage() {
               <div className="sm:col-span-3">
                 <FieldWrapper label="Threshold test for stays under 24 hours" required>
                   <Select {...register('gstHourlyBasis')} aria-label="Threshold test for stays under 24 hours" data-testid="gst-basis-select" className="sm:max-w-md">
+                    <option value="charged_amount">Amount charged (government rule)</option>
                     <option value="room_day_price">Room's full-day price</option>
-                    <option value="charged_amount">Amount charged</option>
                   </Select>
                 </FieldWrapper>
                 <p className="mt-2 text-xs text-navy-500" data-testid="gst-basis-help">{GST_BASIS_HELP[basis]}</p>
               </div>
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title="Who pays GST, TCS and GST on commission"
+            subtitle="A GST-registered hotel pays the GST on its app bookings, and EzyHotels collects TCS from it. For a hotel that isn't registered, EzyHotels pays the GST (section 9(5)). Set each hotel's registration in the hotel directory."
+          >
+            <div className="grid gap-5 sm:grid-cols-2">
+              <FieldWrapper label="TCS (%)" hint="Section 52, on the price before GST. Government rate: 0.5%" error={errors.tcsPct?.message} required>
+                <Input {...register('tcsPct', { valueAsNumber: true })} type="number" step="0.01" min={0} max={5} aria-label="TCS (%)" data-testid="tcs-input" />
+              </FieldWrapper>
+              <FieldWrapper label="GST on commission (%)" hint="Charged to the hotel on EzyHotels' commission. Government rate: 18%" error={errors.commissionGstPct?.message} required>
+                <Input {...register('commissionGstPct', { valueAsNumber: true })} type="number" step="0.01" min={0} max={28} aria-label="GST on commission (%)" data-testid="commission-gst-input" />
+              </FieldWrapper>
             </div>
           </SectionCard>
 
