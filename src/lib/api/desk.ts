@@ -55,6 +55,8 @@ export interface DeskBooking {
   baseAmountPaise?: number | null
   gstAmountPaise?: number | null
   gstRatePct?: number | string | null
+  /** Who pays the guest's GST: the hotel, or EzyHotels under section 9(5). */
+  gstPaidBy?: 'hotel' | 'ezyhotels' | null
   totalAmountPaise: number | null
   platformFeePaise?: number | null
   extensionAmountPaise?: number | null

@@ -128,6 +128,9 @@ function BookingView({ b, now }: { b: BookingDetail; now: number }) {
           {b.checkedOutAt && <Row k="Checked out">{formatISTDateTime(b.checkedOutAt)}</Row>}
           <Row k="Room charge">{base != null ? inr(base) : '—'}</Row>
           <Row k="GST">{gst != null ? `${inr(gst)}${gstRate != null ? ` (${gstRate}%)` : ''}` : '—'}</Row>
+          {b.gstPaidBy && (
+            <Row k="GST paid by">{b.gstPaidBy === 'hotel' ? 'This hotel' : 'EzyHotels, for the hotel (section 9(5))'}</Row>
+          )}
           <Row k="Total"><b>{inrOrDash(total)}</b></Row>
           <Row k="Payment">{paymentDetail(b)}</Row>
           {b.paymentMethod && <Row k="Paid by">{paymentMethodLabel(b.paymentMethod)}</Row>}

@@ -12,6 +12,12 @@ export interface OwnerPayoutSummary {
   status: PayoutItemStatus
   grossAmountPaise: number
   tdsPaise: number
+  /** GST rules: your guests' GST, passed to you when you are GST-registered (you pay it). */
+  gstToHotelPaise?: number
+  /** GST on EzyHotels' commission. */
+  commissionGstPaise?: number
+  /** TCS collected under GST section 52 (registered hotels). */
+  tcsPaise?: number
   netAmountPaise: number
   bookingCount: number
   releasedAt: string | null
@@ -23,6 +29,11 @@ export interface OwnerPayoutDetail extends OwnerPayoutSummary {
     bookingId: string
     ownerGrossPaise: number
     tdsPaise: number
+    gstToHotelPaise?: number
+    commissionGstPaise?: number
+    tcsPaise?: number
+    /** What you receive for this booking (older servers: after commission − TDS). */
+    netPaise?: number
   }[]
 }
 

@@ -55,6 +55,10 @@ export interface PlatformSettings {
   gstLowPct?: number | string
   gstHighPct?: number | string
   gstHourlyBasis?: GstHourlyBasis
+  /** TCS (section 52) on app bookings at GST-registered hotels, percent of the price before GST. */
+  tcsPct?: number | string
+  /** GST on EzyHotels' commission to the hotel, percent. */
+  commissionGstPct?: number | string
   walkInCommissionPct?: number | string
   /** Festival prices: the most a festival price may be above normal (percent). */
   festivalMaxRaisePct?: number
@@ -88,6 +92,8 @@ export interface UpdateSettingsPayload {
   gstLowPct?: number
   gstHighPct?: number
   gstHourlyBasis?: GstHourlyBasis
+  tcsPct?: number
+  commissionGstPct?: number
   walkInCommissionPct?: number
   festivalMaxRaisePct?: number
   festivalPresetPercents?: number[]
@@ -132,6 +138,8 @@ export const superAdminApi = {
     api.patch<PlatformSettings>(`${BASE}/settings`, payload).then((r) => r.data),
 
   /** A hotel's own commission rate for app bookings; null = the platform default. */
+  setHotelGst: (propertyId: string, gstRegistered: boolean): Promise<{ id: string; gstRegistered: boolean }> =>
+    api.patch<{ id: string; gstRegistered: boolean }>(`${BASE}/properties/${propertyId}/gst`, { gstRegistered }).then((r) => r.data),
   setHotelCommission: (propertyId: string, commissionPct: number | null): Promise<{ id: string; commissionPct: number | null }> =>
     api.patch<{ id: string; commissionPct: number | null }>(`${BASE}/properties/${propertyId}/commission`, { commissionPct }).then((r) => r.data),
 

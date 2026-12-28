@@ -39,9 +39,18 @@ function DetailDialog({ item, onClose }: { item: OwnerPayoutSummary | null; onCl
           : isError || !data ? <p role="alert" className="py-8 text-center text-sm text-error-700">Could not load this payout.</p>
             : (
               <div className="space-y-4">
-                <dl className="grid grid-cols-3 gap-3 text-sm">
+                <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3" data-testid="payout-lines">
                   <div className="rounded-[10px] bg-navy-50 p-3"><dt className="text-xs text-navy-600">After commission</dt><dd className="mt-1 font-bold text-navy-900">{paiseText(data.grossAmountPaise)}</dd></div>
-                  <div className="rounded-[10px] bg-navy-50 p-3"><dt className="text-xs text-navy-600">TDS</dt><dd className="mt-1 font-bold text-navy-900">{paiseText(data.tdsPaise)}</dd></div>
+                  {!!data.gstToHotelPaise && (
+                    <div className="rounded-[10px] bg-navy-50 p-3"><dt className="text-xs text-navy-600">+ Guests' GST (you pay it)</dt><dd className="mt-1 font-bold text-navy-900">{paiseText(data.gstToHotelPaise)}</dd></div>
+                  )}
+                  {!!data.commissionGstPaise && (
+                    <div className="rounded-[10px] bg-navy-50 p-3"><dt className="text-xs text-navy-600">− GST on commission</dt><dd className="mt-1 font-bold text-navy-900">{paiseText(data.commissionGstPaise)}</dd></div>
+                  )}
+                  {!!data.tcsPaise && (
+                    <div className="rounded-[10px] bg-navy-50 p-3"><dt className="text-xs text-navy-600">− TCS (GST)</dt><dd className="mt-1 font-bold text-navy-900">{paiseText(data.tcsPaise)}</dd></div>
+                  )}
+                  <div className="rounded-[10px] bg-navy-50 p-3"><dt className="text-xs text-navy-600">− TDS</dt><dd className="mt-1 font-bold text-navy-900">{paiseText(data.tdsPaise)}</dd></div>
                   <div className="rounded-[10px] bg-primary-50 p-3"><dt className="text-xs text-primary-700">Net to you</dt><dd className="mt-1 font-bold text-primary-700">{paiseText(data.netAmountPaise)}</dd></div>
                 </dl>
                 {data.bankRef && <p className="text-sm text-navy-700">Bank reference: <span className="font-mono">{data.bankRef}</span></p>}
@@ -63,7 +72,7 @@ function DetailDialog({ item, onClose }: { item: OwnerPayoutSummary | null; onCl
                             <td className="px-3 py-2 font-mono text-xs">{b.bookingId.slice(0, 8)}</td>
                             <td className="px-3 py-2">{paiseText(b.ownerGrossPaise)}</td>
                             <td className="px-3 py-2 text-navy-600">{paiseText(b.tdsPaise)}</td>
-                            <td className="px-3 py-2 font-semibold">{paiseText(b.ownerGrossPaise - b.tdsPaise)}</td>
+                            <td className="px-3 py-2 font-semibold">{paiseText(b.netPaise ?? b.ownerGrossPaise - b.tdsPaise)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -121,7 +130,9 @@ export function OwnerPayoutsView() {
       <Panel aria-labelledby="weekly-payouts">
         <PanelTitle id="weekly-payouts">Weekly payouts</PanelTitle>
         <p className="mb-3 mt-1 text-[13px] text-navy-700">
-          Net = guest room charges − EzyHotels commission − 1% TDS. GST is paid to the government, not to you.
+          Net = guest room charges − EzyHotels commission − GST on the commission − TDS. If you are GST-registered,
+          your guests' GST is added for you to pay, and 0.5% TCS is withheld (you can claim it in your GST return).
+          If you aren't registered, EzyHotels pays the GST.
           Cash, UPI and card you take at the desk for walk-ins stays with you and isn't part of these payouts.
         </p>
         {items.length === 0 ? (
