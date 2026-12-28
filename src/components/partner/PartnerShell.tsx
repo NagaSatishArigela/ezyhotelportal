@@ -293,7 +293,7 @@ export function PartnerShell({ children }: { children: React.ReactNode }) {
 
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth()
-  const { propertyId, isOwner, isManager, isLive } = useActiveProperty()
+  const { propertyId, isOwner, isManager, isLive, role } = useActiveProperty()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -329,7 +329,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
     navigate({ to: '/login' })
   }
 
-  const roleLine = isOwner ? 'Owner · all access' : isManager ? 'Front-desk manager' : ''
+  const roleLine = isOwner ? 'Owner · all access' : role === 'STAFF' ? 'Front desk' : isManager ? 'Front-desk manager' : ''
   const managerNotLive = !isLive && !isOwnerUser
 
   const userBlock = (compact?: boolean) => (

@@ -18,6 +18,8 @@ import { Input } from '@/components/ui/input'
 import { FieldWrapper } from '@/components/shared/FieldWrapper'
 import { cn } from '@/lib/utils'
 import { loginErrorMessage } from '@/lib/login-error'
+import { DemoLogins } from '@/components/auth/DemoLogins'
+import { demoLoginsEnabled, demoPassword, type DemoLogin } from '@/lib/demo-logins'
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -53,6 +55,7 @@ export function LoginPage({ listingProperty = false }: { listingProperty?: boole
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
@@ -192,6 +195,17 @@ export function LoginPage({ listingProperty = false }: { listingProperty?: boole
               {retrySeconds > 0 ? `Try again in ${retrySeconds}s` : 'Sign in'}
             </Button>
           </form>
+
+          {demoLoginsEnabled() && (
+            <DemoLogins
+              disabled={isSubmitting || retrySeconds > 0}
+              onPick={(d: DemoLogin) => {
+                setValue('email', d.email, { shouldValidate: true })
+                setValue('password', demoPassword(), { shouldValidate: true })
+                void handleSubmit(onSubmit)()
+              }}
+            />
+          )}
 
           <p className="mt-5 text-center text-sm text-navy-600">
             Joining a hotel team?{' '}

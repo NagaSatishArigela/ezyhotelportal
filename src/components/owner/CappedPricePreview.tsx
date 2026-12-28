@@ -54,6 +54,8 @@ export function CappedPricePreview({
   })
 
   const cap = data && settled ? data.capFromHours : capFromHours(hourlyRupees, fulldayRupees)
+  // The server leaves commission out for managers and staff.
+  const showEarnings = !!data?.quotes.some((q) => q.ownerEarningsPaise != null)
   const headingId = `${idPrefix}-heading`
 
   return (
@@ -91,7 +93,7 @@ export function CappedPricePreview({
                 <th scope="col" className="py-2 pr-3">Stay</th>
                 <th scope="col" className="py-2 pr-3">Room price</th>
                 <th scope="col" className="py-2 pr-3">Guest pays</th>
-                <th scope="col" className="py-2">You earn</th>
+                {showEarnings && <th scope="col" className="py-2">You earn</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -110,10 +112,12 @@ export function CappedPricePreview({
                     <span className="font-semibold text-navy-900">{paiseText(q.totalPaise)}</span>
                     <span className="block text-xs text-navy-500">incl. {Number(q.gstRatePct)}% GST</span>
                   </td>
-                  <td className="py-2">
-                    <span className="font-semibold text-success-700">{paiseText(q.ownerEarningsPaise)}</span>
-                    <span className="block text-xs text-navy-500">after {Number(q.commissionPct)}% commission</span>
-                  </td>
+                  {showEarnings && (
+                    <td className="py-2">
+                      <span className="font-semibold text-success-700">{paiseText(q.ownerEarningsPaise ?? 0)}</span>
+                      <span className="block text-xs text-navy-500">after {Number(q.commissionPct)}% commission</span>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

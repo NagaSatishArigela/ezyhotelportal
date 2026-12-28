@@ -28,9 +28,10 @@ export interface Quote {
   gstRatePct: number
   gstPaise: number
   totalPaise: number
-  commissionPct: number
-  commissionPaise: number
-  ownerEarningsPaise: number
+  /** Only for the hotel's owner and EzyHotels admins. */
+  commissionPct?: number
+  commissionPaise?: number
+  ownerEarningsPaise?: number
   capFromHours: number | null
 }
 
