@@ -1,30 +1,31 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { DEMO_LOGINS, demoLoginsEnabled, demoPassword } from '@/lib/demo-logins'
+import { api } from '@/lib/api'
+import { fetchDemoLogins, type DemoLogin } from '@/lib/demo-logins'
 import { DemoLogins } from '@/components/auth/DemoLogins'
 
+const ROLES: DemoLogin[] = [
+  { key: 'owner', role: 'Hotel owner', what: 'Live hotel', email: 'owner@ezyhotels.com' },
+  { key: 'manager', role: 'Manager', what: 'Desk board', email: 'manager@ezyhotels.com' },
+]
+
 describe('demo sign-ins', () => {
-  afterEach(() => vi.unstubAllEnvs())
+  beforeEach(() => vi.restoreAllMocks())
 
-  it('are off unless the build turns them on and sets the password', () => {
-    expect(demoLoginsEnabled({})).toBe(false)
-    expect(demoLoginsEnabled({ VITE_DEMO_LOGINS: 'true' })).toBe(false)
-    expect(demoLoginsEnabled({ VITE_DEMO_PASSWORD: 'Demo@2026x' })).toBe(false)
-    expect(demoLoginsEnabled({ VITE_DEMO_LOGINS: 'false', VITE_DEMO_PASSWORD: 'Demo@2026x' })).toBe(false)
-    expect(demoPassword({ VITE_DEMO_LOGINS: 'true', VITE_DEMO_PASSWORD: ' Demo@2026x ' })).toBe('Demo@2026x')
-  })
-
-  it('cover every portal role with its own account', () => {
-    const keys = DEMO_LOGINS.map((d) => d.key)
-    expect(keys).toEqual(expect.arrayContaining(['owner', 'manager', 'staff', 'applicant', 'admin', 'support', 'superadmin']))
-    expect(new Set(DEMO_LOGINS.map((d) => d.email)).size).toBe(DEMO_LOGINS.length)
+  it('come from the server, and are off when the server has none (404)', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({ data: ROLES } as never)
+    expect(await fetchDemoLogins()).toEqual(ROLES)
+    vi.spyOn(api, 'get').mockRejectedValueOnce(Object.assign(new Error('Not Found'), { response: { status: 404 } }))
+    expect(await fetchDemoLogins()).toEqual([])
+    vi.spyOn(api, 'get').mockResolvedValueOnce({ data: '<html>' } as never)
+    expect(await fetchDemoLogins()).toEqual([])
   })
 
   it('sign in as the role that was tapped', async () => {
     const onPick = vi.fn()
-    render(<DemoLogins onPick={onPick} />)
+    render(<DemoLogins logins={ROLES} onPick={onPick} />)
     await userEvent.click(screen.getByTestId('demo-login-manager'))
-    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ email: 'manager@ezyhotels.com' }))
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ key: 'manager' }))
   })
 })

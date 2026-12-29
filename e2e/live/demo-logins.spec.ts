@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test'
 
-// The demo portal's one-tap sign-ins (VITE_DEMO_LOGINS=true), against the
-// accounts and hotels that the server's `npm run seed:demo` makes. Each role
-// lands on its own home screen with something to look at.
+// The staging portal's one-tap sign-ins, against a staging server
+// (STAGING_MODE=true), which builds the demo accounts and hotels at start-up.
+// Each role lands on its own home screen with something to look at.
 
 const ROLES: { key: string; lands: RegExp; shows: RegExp }[] = [
   { key: 'owner', lands: /\/owner\//, shows: /Today|Demo Residency/ },
@@ -15,7 +15,7 @@ const ROLES: { key: string; lands: RegExp; shows: RegExp }[] = [
 ]
 
 test.describe('demo sign-ins', () => {
-  test.skip(process.env.VITE_DEMO_LOGINS !== 'true' || !process.env.VITE_DEMO_PASSWORD, 'Only for a demo build seeded with npm run seed:demo.')
+  test.skip(process.env.DEMO_SEEDED !== 'true', 'Only against a staging server with its demo data built.')
 
   for (const r of ROLES) {
     test(`one tap signs in as ${r.key}`, async ({ page }) => {

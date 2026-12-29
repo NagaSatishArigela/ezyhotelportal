@@ -19,7 +19,8 @@ import { FieldWrapper } from '@/components/shared/FieldWrapper'
 import { cn } from '@/lib/utils'
 import { loginErrorMessage } from '@/lib/login-error'
 import { DemoLogins } from '@/components/auth/DemoLogins'
-import { demoLoginsEnabled, demoPassword, type DemoLogin } from '@/lib/demo-logins'
+import { fetchDemoLogins, portalDemoLogin, type DemoLogin } from '@/lib/demo-logins'
+import type { PortalLoginResult } from '@/lib/portal-api'
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -55,7 +56,6 @@ export function LoginPage({ listingProperty = false }: { listingProperty?: boole
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
@@ -74,38 +74,65 @@ export function LoginPage({ listingProperty = false }: { listingProperty?: boole
     return () => clearTimeout(t)
   }, [errors, apiError])
 
+  const [demoLogins, setDemoLogins] = useState<DemoLogin[]>([])
+  const [demoBusy, setDemoBusy] = useState(false)
+  useEffect(() => {
+    let live = true
+    void fetchDemoLogins().then((logins) => { if (live) setDemoLogins(logins) })
+    return () => { live = false }
+  }, [])
+
+  const finishSignIn = ({ user, token, refreshToken, properties }: PortalLoginResult, rememberMe?: boolean) => {
+    if (useAuthStore.getState().user?.id !== user.id) useOnboardingStore.getState().reset()
+    queryClient.clear()
+    setAuth(user, token, rememberMe, refreshToken)
+    if (properties && properties.length > 0) applyPartnerProperties(properties)
+    else usePropertyStore.getState().reset()
+    toast.success(`Welcome back, ${user.name.split(' ')[0]}!`)
+
+    if (user.role === 'super_admin') return navigate({ to: '/super-admin/dashboard' })
+    if (user.role === 'admin') return navigate({ to: '/admin/verification' })
+    if (user.role === 'support') return navigate({ to: '/support/dashboard' })
+
+    // Website "List your property" resumes the application; otherwise
+    // owners and managers land by the active property's status.
+    return navigate({ to: listingProperty ? '/list-property' : partnerLandingPath(user) })
+  }
+
+  const signInError = (err: unknown) => {
+    if (axios.isAxiosError(err) && err.response?.status === 429) {
+      const value = err.response.headers['retry-after']
+      const seconds = Number(value)
+      const delay = Number.isFinite(seconds) && seconds > 0
+        ? seconds * 1000 : Date.parse(String(value)) - Date.now()
+      const wait = Number.isFinite(delay) && delay > 0 ? delay : 60_000
+      setRetryAt(Date.now() + wait)
+      setRetrySeconds(Math.ceil(wait / 1000))
+      toast.error('Too many sign-in attempts. Please wait before trying again.')
+    } else {
+      toast.error(loginErrorMessage(err))
+    }
+    setApiError(true)
+  }
+
   const onSubmit = async ({ email, password, rememberMe }: LoginForm) => {
     if (Date.now() < retryAt) return
     try {
-      const { user, token, refreshToken, properties } = await portalLogin(email, password)
-      if (useAuthStore.getState().user?.id !== user.id) useOnboardingStore.getState().reset()
-      queryClient.clear()
-      setAuth(user, token, rememberMe, refreshToken)
-      if (properties && properties.length > 0) applyPartnerProperties(properties)
-      else usePropertyStore.getState().reset()
-      toast.success(`Welcome back, ${user.name.split(' ')[0]}!`)
-
-      if (user.role === 'super_admin') return navigate({ to: '/super-admin/dashboard' })
-      if (user.role === 'admin') return navigate({ to: '/admin/verification' })
-      if (user.role === 'support') return navigate({ to: '/support/dashboard' })
-
-      // Website "List your property" resumes the application; otherwise
-      // owners and managers land by the active property's status.
-      navigate({ to: listingProperty ? '/list-property' : partnerLandingPath(user) })
+      await finishSignIn(await portalLogin(email, password), rememberMe)
     } catch (err) {
-      if (axios.isAxiosError(err) && err.response?.status === 429) {
-        const value = err.response.headers['retry-after']
-        const seconds = Number(value)
-        const delay = Number.isFinite(seconds) && seconds > 0
-          ? seconds * 1000 : Date.parse(String(value)) - Date.now()
-        const wait = Number.isFinite(delay) && delay > 0 ? delay : 60_000
-        setRetryAt(Date.now() + wait)
-        setRetrySeconds(Math.ceil(wait / 1000))
-        toast.error('Too many sign-in attempts. Please wait before trying again.')
-      } else {
-        toast.error(loginErrorMessage(err))
-      }
-      setApiError(true)
+      signInError(err)
+    }
+  }
+
+  const onDemoPick = async (d: DemoLogin) => {
+    if (Date.now() < retryAt || demoBusy) return
+    setDemoBusy(true)
+    try {
+      await finishSignIn(await portalDemoLogin(d.key))
+    } catch (err) {
+      signInError(err)
+    } finally {
+      setDemoBusy(false)
     }
   }
 
@@ -196,14 +223,11 @@ export function LoginPage({ listingProperty = false }: { listingProperty?: boole
             </Button>
           </form>
 
-          {demoLoginsEnabled() && (
+          {demoLogins.length > 0 && (
             <DemoLogins
-              disabled={isSubmitting || retrySeconds > 0}
-              onPick={(d: DemoLogin) => {
-                setValue('email', d.email, { shouldValidate: true })
-                setValue('password', demoPassword(), { shouldValidate: true })
-                void handleSubmit(onSubmit)()
-              }}
+              logins={demoLogins}
+              disabled={isSubmitting || demoBusy || retrySeconds > 0}
+              onPick={(d) => void onDemoPick(d)}
             />
           )}
 
