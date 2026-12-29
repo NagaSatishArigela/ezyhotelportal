@@ -1,7 +1,7 @@
-import { DEMO_LOGINS, type DemoLogin } from '@/lib/demo-logins'
+import type { DemoLogin } from '@/lib/demo-logins'
 
-/** Shown only in demo builds: one button per role signs in as that role. */
-export function DemoLogins({ onPick, disabled }: { onPick: (login: DemoLogin) => void; disabled?: boolean }) {
+/** Shown only when the server is a staging server: one button per role signs in as that role. */
+export function DemoLogins({ logins, onPick, disabled }: { logins: DemoLogin[]; onPick: (login: DemoLogin) => void; disabled?: boolean }) {
   return (
     <section
       aria-labelledby="demo-logins-heading"
@@ -9,9 +9,9 @@ export function DemoLogins({ onPick, disabled }: { onPick: (login: DemoLogin) =>
       data-testid="demo-logins"
     >
       <h2 id="demo-logins-heading" className="text-sm font-bold text-navy-900">Try the portal as</h2>
-      <p className="mt-0.5 text-xs text-navy-600">Demo site only. Tap a role to sign in with its demo account.</p>
+      <p className="mt-0.5 text-xs text-navy-600">Staging only. Tap a role to sign in with its demo account.</p>
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-        {DEMO_LOGINS.map((d) => (
+        {logins.map((d) => (
           <li key={d.key}>
             <button
               type="button"

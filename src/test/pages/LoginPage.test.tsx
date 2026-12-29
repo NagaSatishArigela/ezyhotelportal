@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import * as portalApi from '@/lib/portal-api'
+import * as demoApi from '@/lib/demo-logins'
 import type { PortalLoginResult } from '@/lib/portal-api'
 
 // ── Minimal router + query wrapper ──────────────────────────
@@ -28,12 +29,16 @@ vi.mock('@/store/auth.store', () => {
   return { useAuthStore }
 })
 
+vi.mock('@/lib/demo-logins', () => ({ fetchDemoLogins: vi.fn(async () => []), portalDemoLogin: vi.fn() }))
+
 vi.mock('@/lib/portal-api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/portal-api')>()
   return { ...actual, portalLogin: vi.fn() }
 })
 
 const loginMock = vi.mocked(portalApi.portalLogin)
+const demoRolesMock = vi.mocked(demoApi.fetchDemoLogins)
+const demoLoginMock = vi.mocked(demoApi.portalDemoLogin)
 
 function loginResult(user: PortalLoginResult['user']): PortalLoginResult {
   return { user, token: 'mock.token', refreshToken: 'mock.refresh', properties: null }
@@ -177,18 +182,19 @@ describe('loginErrorMessage', () => {
     expect(loginErrorMessage(new Error('Unable to load your account status.'))).toBe('Unable to load your account status.')
   })
 
-  it('has no demo sign-ins in a normal build', () => {
+  it('has no demo sign-ins when the server is not a staging server', async () => {
+    demoRolesMock.mockResolvedValueOnce([])
     renderLogin()
+    await waitFor(() => expect(demoRolesMock).toHaveBeenCalled())
     expect(screen.queryByTestId('demo-logins')).not.toBeInTheDocument()
   })
 
-  it('signs in with one tap on a role in a demo build', async () => {
-    vi.stubEnv('VITE_DEMO_LOGINS', 'true')
-    vi.stubEnv('VITE_DEMO_PASSWORD', 'Demo@2026x')
-    loginMock.mockResolvedValue(loginResult({ id: 'u1', name: 'Front Desk', email: 'frontdesk@ezyhotels.com', role: 'owner' } as PortalLoginResult['user']))
+  it('signs in with one tap on a role offered by a staging server', async () => {
+    demoRolesMock.mockResolvedValueOnce([{ key: 'staff', role: 'Front desk staff', what: 'Check-ins', email: 'frontdesk@ezyhotels.com' }])
+    demoLoginMock.mockResolvedValue(loginResult({ id: 'u1', name: 'Front Desk', email: 'frontdesk@ezyhotels.com', role: 'owner' } as PortalLoginResult['user']))
     renderLogin()
-    await userEvent.click(screen.getByTestId('demo-login-staff'))
-    await waitFor(() => expect(loginMock).toHaveBeenCalledWith('frontdesk@ezyhotels.com', 'Demo@2026x'))
-    vi.unstubAllEnvs()
+    await userEvent.click(await screen.findByTestId('demo-login-staff'))
+    await waitFor(() => expect(demoLoginMock).toHaveBeenCalledWith('staff'))
+    expect(loginMock).not.toHaveBeenCalled()
   })
 })

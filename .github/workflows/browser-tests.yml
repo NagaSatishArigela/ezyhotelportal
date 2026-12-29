@@ -89,7 +89,7 @@ jobs:
           # to all of them, and the demo portal's one-tap sign-ins use it.
           value="Qa$(gen 8)1"
           echo "::add-mask::$value"
-          for name in SEED_ADMIN_PASSWORD SEED_OWNER_PASSWORD SEED_SUPPORT_PASSWORD SEED_DEMO_PASSWORD VITE_DEMO_PASSWORD; do
+          for name in SEED_ADMIN_PASSWORD SEED_OWNER_PASSWORD SEED_SUPPORT_PASSWORD SEED_DEMO_PASSWORD; do
             echo "$name=$value" >> "$GITHUB_ENV"
           done
           # The live specs sign in as this test-only guest with a fixed password.
@@ -145,6 +145,12 @@ jobs:
           # NODE_ENV=test: no rate limits (the specs sign in many times) and the
           # development OTP is written to the log, where the seed reads it.
           set -a; . ./.env; set +a
+          # A server with staging mode builds the demo accounts and hotels
+          # itself at start-up and offers one-tap demo sign-ins.
+          if [ -f src/common/config/staging-mode.ts ]; then
+            export STAGING_MODE=true
+            echo "STAGING_SERVER=true" >> "$GITHUB_ENV"
+          fi
           nohup node dist/main > "$RUNNER_TEMP/server.log" 2>&1 &
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4000/auth/me || true)
@@ -153,17 +159,24 @@ jobs:
           done
           echo "server did not start"; tail -100 "$RUNNER_TEMP/server.log"; exit 1
 
-      - name: Seed the demo accounts and hotels (npm run seed:demo)
+      - name: Wait for the demo accounts and hotels
         working-directory: server
         run: |
-          set -a; . ./.env; set +a
-          # Older servers have no demo seed: the demo sign-in tests then skip.
-          if grep -q '"seed:demo"' package.json; then
-            DEMO_API_URL=http://localhost:4000 npm run seed:demo
-            echo "DEMO_SEEDED=true" >> "$GITHUB_ENV"
-          else
-            echo "This server has no seed:demo; skipping the demo accounts."
+          if [ "${STAGING_SERVER:-}" = "true" ]; then
+            for i in $(seq 1 150); do
+              if grep -q 'demo.ready' "$RUNNER_TEMP/server.log"; then
+                echo "DEMO_SEEDED=true" >> "$GITHUB_ENV"; echo "demo data is ready"; exit 0
+              fi
+              if grep -q 'Demo data was not built' "$RUNNER_TEMP/server.log"; then
+                grep -B2 -A5 'Demo data was not built' "$RUNNER_TEMP/server.log"; exit 1
+              fi
+              sleep 2
+            done
+            echo "demo data did not finish"; tail -60 "$RUNNER_TEMP/server.log"; exit 1
           fi
+          # Older servers have no staging mode, so this portal shows them no
+          # demo sign-ins: the demo sign-in tests skip.
+          echo "This server has no staging mode; skipping the demo accounts."
 
       - name: Install the portal and Chromium
         working-directory: portal
@@ -181,8 +194,7 @@ jobs:
           LIVE_SERVER_LOG: ${{ runner.temp }}/server.log
           PW_SCREENSHOT: 'on'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/live
-          # A demo build: the login page shows the one-tap role sign-ins.
-          VITE_DEMO_LOGINS: ${{ env.DEMO_SEEDED || 'false' }}
+          DEMO_SEEDED: ${{ env.DEMO_SEEDED || 'false' }}
         run: npx playwright test --project=live --project=live-phone --retries=1 --reporter=line,html --output=test-results/live
 
       - name: Run the mocked browser tests (admin, support, super admin, owner pages)
