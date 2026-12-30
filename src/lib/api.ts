@@ -1,9 +1,10 @@
 import axios from 'axios'
 import { useAuthStore } from '@/store/auth.store'
 import { refreshSession } from './refresh-session'
+import { apiBaseUrl } from './api-base'
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? '/api', timeout: 10000,
+  baseURL: apiBaseUrl(), timeout: 10000,
   headers: { 'Content-Type': 'application/json' },
 })
 api.interceptors.request.use(config => {

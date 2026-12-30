@@ -1,3 +1,4 @@
+import { apiBaseUrl } from '@/lib/api-base'
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import type { User, Role, OnboardingStatus } from '@/types'
@@ -103,7 +104,7 @@ export const useAuthStore = create<AuthState>()(
       logout: () => {
         const refreshToken = get().refreshToken
         if (refreshToken) {
-          void fetch((import.meta.env.VITE_API_URL ?? '/api') + '/auth/logout', {
+          void fetch(`${apiBaseUrl()}/auth/logout`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ refreshToken }), keepalive: true,
           }).catch(() => { /* Local cleanup must still complete when offline. */ })

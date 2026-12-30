@@ -310,7 +310,7 @@ export function OwnerStatusPage() {
               >
                 <RefreshCw size={14} className="text-primary-600 shrink-0" />
                 <span className="text-navy-700 font-medium">
-                  Step {number} — {label.split(' ').slice(0, 2).join(' ')}
+                  Step {number} — {label}
                 </span>
               </button>
             ))}

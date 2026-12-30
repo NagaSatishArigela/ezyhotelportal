@@ -13,42 +13,42 @@ interface StatusConfig {
 
 const STATUS_CONFIG: Record<OnboardingStatus, StatusConfig> = {
   not_started: {
-    label: 'Not Started',
+    label: 'Not started',
     description: 'Begin your property onboarding to list on EzyHotels.',
     icon: Clock, colorClass: 'text-navy-500', bgClass: 'bg-navy-50', borderClass: 'border-navy-200',
   },
   in_progress: {
-    label: 'Draft in Progress',
+    label: 'Draft in progress',
     description: 'Complete all 7 steps to submit for review.',
     icon: Clock, colorClass: 'text-navy-500', bgClass: 'bg-navy-50', borderClass: 'border-navy-200',
   },
   submitted: {
-    label: 'Submitted — Awaiting Review',
+    label: 'Submitted, awaiting review',
     description: 'Your application is in the queue. Admin review within 48 hours.',
     icon: Clock, colorClass: 'text-primary-600', bgClass: 'bg-primary-50', borderClass: 'border-primary-200',
   },
   under_review: {
-    label: 'Under Review',
+    label: 'Under review',
     description: 'An admin is currently reviewing your property details.',
     icon: Clock, colorClass: 'text-warning-600', bgClass: 'bg-warning-50', borderClass: 'border-warning-400',
   },
   revision_requested: {
-    label: 'Revision Requested',
+    label: 'Changes requested',
     description: 'Admin has flagged items that need your attention before approval.',
     icon: AlertCircle, colorClass: 'text-error-500', bgClass: 'bg-error-50', borderClass: 'border-error-500',
   },
   approved: {
-    label: "Approved — You're Live!",
+    label: "Approved, you're live",
     description: 'Your property is live. Bookings are now enabled.',
     icon: Zap, colorClass: 'text-success-700', bgClass: 'bg-success-50', borderClass: 'border-success-500',
   },
   rejected: {
-    label: 'Application Rejected',
+    label: 'Application rejected',
     description: 'Admin has rejected this application. Contact support for details.',
     icon: XCircle, colorClass: 'text-error-700', bgClass: 'bg-error-50', borderClass: 'border-error-500',
   },
   suspended: {
-    label: 'Listing Suspended',
+    label: 'Listing suspended',
     description: 'Your property has been suspended and is not currently accepting bookings. Contact support to resolve this.',
     icon: AlertCircle, colorClass: 'text-error-700', bgClass: 'bg-error-50', borderClass: 'border-error-500',
   },
@@ -57,7 +57,7 @@ const STATUS_CONFIG: Record<OnboardingStatus, StatusConfig> = {
 // Single source of truth — STAGE_ORDER derived from TIMELINE_STAGES
 const TIMELINE_STAGES = [
   { key: 'submitted'    as const, label: 'Submitted'   },
-  { key: 'under_review' as const, label: 'Under Review' },
+  { key: 'under_review' as const, label: 'Under review' },
   { key: 'approved'     as const, label: 'Decision'    },
   { key: 'live'         as const, label: 'Live'        },
 ]

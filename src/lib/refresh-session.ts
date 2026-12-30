@@ -1,3 +1,4 @@
+import { apiBaseUrl } from './api-base'
 import axios from 'axios'
 import { useAuthStore } from '@/store/auth.store'
 
@@ -45,7 +46,7 @@ export function refreshSession(): Promise<string> {
   if (until > Date.now()) return Promise.reject(new RefreshRateLimitError(until))
   const entry = { token: refreshToken, promise: Promise.resolve('') }
   entry.promise = axios.post<{ accessToken: string; refreshToken: string }>(
-    `${import.meta.env.VITE_API_URL ?? '/api'}/auth/refresh-token`, { refreshToken }, { timeout: 15000 },
+    `${apiBaseUrl()}/auth/refresh-token`, { refreshToken }, { timeout: 15000 },
   ).then(({ data }) => {
     const state = useAuthStore.getState()
     if (state.user?.id !== user.id || state.refreshToken !== refreshToken) throw new Error('Session changed')
