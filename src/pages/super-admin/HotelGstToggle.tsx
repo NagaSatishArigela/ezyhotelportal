@@ -27,7 +27,7 @@ export function HotelGstToggle({ hotel }: { hotel: { id: string; name: string; g
     },
   })
   return (
-    <div className="flex flex-col gap-1" data-testid={`gst-status-${hotel.id}`}>
+    <div className="flex flex-col items-start gap-1" data-testid={`gst-status-${hotel.id}`}>
       <span>{registered ? 'Registered' : 'Not registered (EzyHotels pays)'}</span>
       {confirming ? (
         <span className="flex gap-1">

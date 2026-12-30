@@ -17,6 +17,8 @@ describe('super admin list labels', () => {
     expect(personType({ globalRole: 'USER', hotels: [{ role: 'STAFF' }, { role: 'OWNER' }] }).label).toBe('Owner')
     expect(personType({ globalRole: 'USER', propertyRoles: [{ role: 'MANAGER' }] }).label).toBe('Hotel staff')
     expect(personType({ globalRole: 'USER', hotels: [] }).label).toBe('Guest')
+    // Roles on hotels that were deleted still count.
+    expect(personType({ globalRole: 'USER', hotels: [], propertyRoles: [{ role: 'OWNER' }] }).label).toBe('Owner')
   })
 
   it('sums up hotels by name, never by id', () => {
@@ -25,6 +27,8 @@ describe('super admin list labels', () => {
     expect(hotelsSummary({ hotels: [h('Sea View Inn')] })).toBe('Sea View Inn')
     expect(hotelsSummary({ hotels: [h('A'), h('B'), h('C')] })).toBe('Owner of 3 hotels')
     expect(hotelsSummary({ hotels: [h('A'), h('B', 'STAFF')] })).toBe('2 hotels')
+    expect(hotelsSummary({ hotels: [], propertyRoles: [{ propertyId: 'x', role: 'OWNER' }] })).toBe('Hotel no longer listed')
+    expect(hotelsSummary({ hotels: [], propertyRoles: [{ propertyId: 'x', role: 'OWNER' }, { propertyId: 'y', role: 'OWNER' }] })).toBe('2 hotels no longer listed')
     // An older server sends roles only.
     expect(hotelsSummary({ propertyRoles: [{ role: 'OWNER' }, { role: 'OWNER' }] })).toBe('2 hotels')
   })

@@ -61,26 +61,38 @@ interface PersonLike {
   hotels?: { role: string }[]
 }
 
+/** Hotel roles that point at hotels the server could no longer find (deleted rows). */
+function unlisted(p: { hotels?: { propertyId?: string }[]; propertyRoles?: { propertyId?: string }[] }): number {
+  if (!p.hotels || !p.propertyRoles) return 0
+  const listed = new Set(p.hotels.map((h) => h.propertyId))
+  return p.propertyRoles.filter((r) => !listed.has(r.propertyId)).length
+}
+
 /** Who the person is to EzyHotels, in one word or two. */
 export function personType(p: PersonLike): Label {
   if (p.globalRole === 'SUPER_ADMIN') return { label: 'Super admin', tone: 'dark' }
   if (p.globalRole === 'ADMIN') return { label: 'Admin', tone: 'dark' }
   if (p.globalRole === 'SUPPORT') return { label: 'Support', tone: 'dark' }
-  const roles = (p.hotels ?? p.propertyRoles ?? []).map((r) => r.role)
+  // A role on a hotel that no longer exists still says what the person was.
+  const roles = [...(p.hotels ?? []), ...(p.propertyRoles ?? [])].map((r) => r.role)
   if (roles.includes('OWNER')) return { label: 'Owner', tone: 'amber' }
   if (roles.length) return { label: 'Hotel staff', tone: 'teal' }
   return { label: 'Guest', tone: 'grey' }
 }
 
 interface HotelsLike {
-  hotels?: { propertyName: string; role: string }[]
-  propertyRoles?: { role: string }[]
+  hotels?: { propertyId?: string; propertyName: string; role: string }[]
+  propertyRoles?: { propertyId?: string; role: string }[]
 }
 
 /** "Sea View Inn" for one hotel, "Owner of 3 hotels" or "3 hotels" for more; null for none. */
 export function hotelsSummary(p: HotelsLike): string | null {
   if (p.hotels) {
-    if (p.hotels.length === 0) return null
+    if (p.hotels.length === 0) {
+      const gone = unlisted(p)
+      if (!gone) return null
+      return gone === 1 ? 'Hotel no longer listed' : `${gone} hotels no longer listed`
+    }
     if (p.hotels.length === 1) return p.hotels[0].propertyName
     const allOwned = p.hotels.every((h) => h.role === 'OWNER')
     return allOwned ? `Owner of ${p.hotels.length} hotels` : `${p.hotels.length} hotels`
