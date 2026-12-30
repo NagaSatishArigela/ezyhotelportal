@@ -30,6 +30,7 @@ import { Route as AdminVerificationRouteImport } from './routes/admin/verificati
 import { Route as OwnerPortalRouteImport } from './routes/owner/_portal'
 import { Route as OwnerOnboardingRouteRouteImport } from './routes/owner/onboarding/route'
 import { Route as SuperAdminAdminsRouteImport } from './routes/super-admin/admins'
+import { Route as SuperAdminOwnersRouteImport } from './routes/super-admin/owners'
 import { Route as SuperAdminBookingsRouteImport } from './routes/super-admin/bookings'
 import { Route as SuperAdminDashboardRouteImport } from './routes/super-admin/dashboard'
 import { Route as SuperAdminDisputesRouteImport } from './routes/super-admin/disputes'
@@ -172,6 +173,11 @@ const OwnerOnboardingRouteRoute = OwnerOnboardingRouteRouteImport.update({
 const SuperAdminAdminsRoute = SuperAdminAdminsRouteImport.update({
   id: '/admins',
   path: '/admins',
+  getParentRoute: () => SuperAdminRouteRoute,
+} as any)
+const SuperAdminOwnersRoute = SuperAdminOwnersRouteImport.update({
+  id: '/owners',
+  path: '/owners',
   getParentRoute: () => SuperAdminRouteRoute,
 } as any)
 const SuperAdminBookingsRoute = SuperAdminBookingsRouteImport.update({
@@ -394,6 +400,7 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AdminUsersRoute
   '/admin/verification': typeof AdminVerificationRoute
   '/super-admin/admins': typeof SuperAdminAdminsRoute
+  '/super-admin/owners': typeof SuperAdminOwnersRoute
   '/super-admin/bookings': typeof SuperAdminBookingsRoute
   '/super-admin/dashboard': typeof SuperAdminDashboardRoute
   '/super-admin/disputes': typeof SuperAdminDisputesRoute
@@ -455,6 +462,7 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AdminUsersRoute
   '/admin/verification': typeof AdminVerificationRoute
   '/super-admin/admins': typeof SuperAdminAdminsRoute
+  '/super-admin/owners': typeof SuperAdminOwnersRoute
   '/super-admin/bookings': typeof SuperAdminBookingsRoute
   '/super-admin/dashboard': typeof SuperAdminDashboardRoute
   '/super-admin/disputes': typeof SuperAdminDisputesRoute
@@ -518,6 +526,7 @@ export interface FileRoutesById {
   '/admin/verification': typeof AdminVerificationRoute
   '/owner/_portal': typeof OwnerPortalRouteWithChildren
   '/super-admin/admins': typeof SuperAdminAdminsRoute
+  '/super-admin/owners': typeof SuperAdminOwnersRoute
   '/super-admin/bookings': typeof SuperAdminBookingsRoute
   '/super-admin/dashboard': typeof SuperAdminDashboardRoute
   '/super-admin/disputes': typeof SuperAdminDisputesRoute
@@ -581,6 +590,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/verification'
     | '/super-admin/admins'
+    | '/super-admin/owners'
     | '/super-admin/bookings'
     | '/super-admin/dashboard'
     | '/super-admin/disputes'
@@ -642,6 +652,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/verification'
     | '/super-admin/admins'
+    | '/super-admin/owners'
     | '/super-admin/bookings'
     | '/super-admin/dashboard'
     | '/super-admin/disputes'
@@ -704,6 +715,7 @@ export interface FileRouteTypes {
     | '/admin/verification'
     | '/owner/_portal'
     | '/super-admin/admins'
+    | '/super-admin/owners'
     | '/super-admin/bookings'
     | '/super-admin/dashboard'
     | '/super-admin/disputes'
@@ -905,6 +917,13 @@ declare module '@tanstack/react-router' {
       path: '/admins'
       fullPath: '/super-admin/admins'
       preLoaderRoute: typeof SuperAdminAdminsRouteImport
+      parentRoute: typeof SuperAdminRouteRoute
+    }
+    '/super-admin/owners': {
+      id: '/super-admin/owners'
+      path: '/owners'
+      fullPath: '/super-admin/owners'
+      preLoaderRoute: typeof SuperAdminOwnersRouteImport
       parentRoute: typeof SuperAdminRouteRoute
     }
     '/super-admin/bookings': {
@@ -1296,6 +1315,7 @@ const OwnerRouteRouteWithChildren = OwnerRouteRoute._addFileChildren(
 
 interface SuperAdminRouteRouteChildren {
   SuperAdminAdminsRoute: typeof SuperAdminAdminsRoute
+  SuperAdminOwnersRoute: typeof SuperAdminOwnersRoute
   SuperAdminBookingsRoute: typeof SuperAdminBookingsRoute
   SuperAdminDashboardRoute: typeof SuperAdminDashboardRoute
   SuperAdminDisputesRoute: typeof SuperAdminDisputesRoute
@@ -1310,6 +1330,7 @@ interface SuperAdminRouteRouteChildren {
 
 const SuperAdminRouteRouteChildren: SuperAdminRouteRouteChildren = {
   SuperAdminAdminsRoute: SuperAdminAdminsRoute,
+  SuperAdminOwnersRoute: SuperAdminOwnersRoute,
   SuperAdminBookingsRoute: SuperAdminBookingsRoute,
   SuperAdminDashboardRoute: SuperAdminDashboardRoute,
   SuperAdminDisputesRoute: SuperAdminDisputesRoute,

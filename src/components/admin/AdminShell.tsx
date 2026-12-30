@@ -37,7 +37,7 @@ function NavCountPill({ count }: { count: number }) {
   )
 }
 
-function VerificationQueueBadge() {
+export function VerificationQueueBadge() {
   const { data } = useQuery({
     queryKey: ['admin-verification-queue-count'],
     queryFn: () => adminPropertiesApi.listQueue({ status: 'pending_review', limit: 1 }),
@@ -55,7 +55,7 @@ function PayoutsPendingBadge() {
   return <NavCountPill count={data?.pendingBatches ?? 0} />
 }
 
-function DisputesUnresolvedBadge() {
+export function DisputesUnresolvedBadge() {
   const { data } = useQuery({
     queryKey: ['admin-disputes-unresolved-count'],
     queryFn: () => adminDisputesApi.unresolvedCount(),

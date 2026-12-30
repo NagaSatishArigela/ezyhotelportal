@@ -46,7 +46,8 @@ test('super admin: festival options and a hotel commission rate', async ({ page 
     // The hotel's own commission rate.
     await spaGoto(page, '/super-admin/properties')
     await page.getByLabel('Search directory').fill('QA Residency Vizag')
-    await page.getByRole('button', { name: 'Set commission for QA Residency Vizag' }).first().click()
+    await page.getByRole('button', { name: 'Actions for QA Residency Vizag' }).first().click()
+    await page.getByRole('menuitem', { name: 'Set commission' }).click()
     await page.getByLabel('Commission for QA Residency Vizag (%)').fill('9')
     await page.getByRole('button', { name: 'Save rate' }).click()
     await expect(page.getByText('9% (own rate)').first()).toBeVisible()

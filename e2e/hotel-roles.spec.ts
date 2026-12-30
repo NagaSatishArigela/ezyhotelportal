@@ -162,14 +162,18 @@ test('super admin can manage users, hotels and access approvals', async ({ page 
   const requests = await setup(page, [], 'SUPER_ADMIN')
   await page.getByRole('link', { name: 'All users', exact: true }).click()
   await expect(page.getByText('customer@example.com')).toBeVisible()
-  await page.getByRole('button', { name: 'Manage user' }).click()
-  await page.getByLabel('Account status').selectOption('suspended')
-  await page.getByRole('button', { name: 'Save user' }).click()
+  await page.getByRole('button', { name: 'Actions for Customer' }).click()
+  await page.getByRole('menuitem', { name: 'Suspend account' }).click()
+  // Nothing is sent until the dialog is confirmed.
+  expect(requests.find((r) => r.path === '/super-admin/users/customer-1')).toBeUndefined()
+  await page.getByRole('dialog').getByRole('button', { name: 'Suspend account' }).click()
   await expect
     .poll(() => requests.find((r) => r.path === '/super-admin/users/customer-1')?.body)
     .toEqual({ globalRole: 'USER', status: 'suspended' })
-  await page.getByRole('link', { name: 'Hotels & owners' }).click()
-  await page.getByRole('button', { name: 'Suspend hotel' }).click()
+  await page.getByRole('link', { name: 'Hotels', exact: true }).click()
+  await page.getByRole('button', { name: `Actions for ${hotel.name}` }).click()
+  await page.getByRole('menuitem', { name: 'Suspend hotel' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Suspend hotel' }).click()
   await expect
     .poll(() => requests.find((r) => r.path.endsWith('/status') && r.method === 'PATCH')?.body)
     .toEqual({ suspended: true })
