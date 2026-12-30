@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { PlatformDirectoryPage } from '@/pages/super-admin/PlatformDirectoryPage'
+import { SuperAdminHotelsPage } from '@/pages/super-admin/SuperAdminHotelsPage'
 export const Route = createFileRoute('/super-admin/properties')({
-  component: () => <PlatformDirectoryPage kind="properties" />,
+  component: SuperAdminHotelsPage,
 })

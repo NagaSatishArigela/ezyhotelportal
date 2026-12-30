@@ -163,9 +163,11 @@ test.describe('Super Admin — Dashboard', () => {
   })
 
   test('shell nav links are all visible', async ({ page }) => {
-    await expect(page.getByRole('link', { name: 'Dashboard' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Admin Users' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible()
+    const nav = page.getByRole('navigation', { name: 'Super admin navigation' })
+    // Dashboard comes first, then the groups.
+    await expect(nav.getByRole('link').first()).toHaveText('Dashboard')
+    for (const group of ['Operations', 'Directory', 'Money', 'Platform']) await expect(nav.getByText(group, { exact: true })).toBeVisible()
+    for (const name of ['Hotels', 'Owners', 'All users', 'Admin team', 'Settings']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible()
   })
 
   test('non-super-admin cannot access super admin routes', async ({ page }) => {

@@ -87,7 +87,7 @@ export function SuperAdminAdminsPage() {
     <div className="space-y-6" data-testid="super-admin-admins-page">
       <div className="flex items-end justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold text-navy-900">Admin Users</h1>
+          <h1 className="font-display text-2xl font-bold text-navy-900">Admin team</h1>
           <p className="mt-1 text-sm text-navy-500">Manage admin and super admin accounts</p>
         </div>
         <Button size="sm" onClick={() => { reset(); setCreateError(''); setCreateOpen(true) }} data-testid="create-admin-btn">
