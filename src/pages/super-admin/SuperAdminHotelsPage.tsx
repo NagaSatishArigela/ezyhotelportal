@@ -101,6 +101,8 @@ export function SuperAdminHotelsPage() {
     placeholderData: keepPreviousData,
   })
   const counts = list.data?.counts
+  // An older server can't filter: show the plain list, without tabs that wouldn't work.
+  const legacy = !!list.data?.legacy
   // The panel shows fresh values (commission, GST) after a change.
   const shown = open ? list.data?.items.find((h) => h.id === open.id) ?? open : null
 
@@ -156,6 +158,7 @@ export function SuperAdminHotelsPage() {
   return (
     <div className="space-y-5" data-testid="super-admin-hotels-page">
       <ListHeader title="Hotels" subtitle="Every hotel on EzyHotels, from first draft to live." />
+      {!legacy && (
       <ListTabs
         label="Hotel status"
         value={tab}
@@ -165,6 +168,7 @@ export function SuperAdminHotelsPage() {
         }}
         tabs={TABS.map((t) => ({ ...t, count: counts?.[t.key as HotelCounts] }))}
       />
+      )}
       <Toolbar>
         <SearchBox
           label="Search directory"
@@ -175,7 +179,7 @@ export function SuperAdminHotelsPage() {
             setPage(1)
           }}
         />
-        <SortSelect value={sort} onChange={(s) => { setSort(s); setPage(1) }} options={SORTS} />
+        {!legacy && <SortSelect value={sort} onChange={(s) => { setSort(s); setPage(1) }} options={SORTS} />}
       </Toolbar>
       <DataTable
         caption="Hotels"

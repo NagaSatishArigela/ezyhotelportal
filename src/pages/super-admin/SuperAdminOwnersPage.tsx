@@ -76,6 +76,8 @@ export function SuperAdminOwnersPage() {
     placeholderData: keepPreviousData,
   })
   const counts = list.data?.counts
+  // An older server can't filter: show the plain list, without tabs that wouldn't work.
+  const legacy = !!list.data?.legacy
 
   const save = useMutation({
     // Owners are always plain users to the platform; only the account status changes here.
@@ -123,6 +125,7 @@ export function SuperAdminOwnersPage() {
   return (
     <div className="space-y-5" data-testid="super-admin-owners-page">
       <ListHeader title="Owners" subtitle="Hotel owners and applicants, with every hotel they run." />
+      {!legacy && (
       <ListTabs
         label="Owner status"
         value={tab}
@@ -132,6 +135,7 @@ export function SuperAdminOwnersPage() {
         }}
         tabs={TABS.map((t) => ({ ...t, count: counts?.[t.key as OwnerCounts] }))}
       />
+      )}
       <Toolbar>
         <SearchBox
           label="Search owners"
@@ -142,7 +146,7 @@ export function SuperAdminOwnersPage() {
             setPage(1)
           }}
         />
-        <SortSelect value={sort} onChange={(s) => { setSort(s); setPage(1) }} options={SORTS} />
+        {!legacy && <SortSelect value={sort} onChange={(s) => { setSort(s); setPage(1) }} options={SORTS} />}
       </Toolbar>
       <DataTable
         caption="Owners"

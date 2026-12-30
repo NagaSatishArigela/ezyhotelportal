@@ -73,4 +73,18 @@ describe('Super admin: all users', () => {
     await user.click(within(confirm).getByRole('button', { name: 'Suspend account' }))
     await waitFor(() => expect(body).toEqual({ globalRole: 'USER', status: 'suspended' }))
   })
+
+  it('still loads from an older server that refuses the new filters', async () => {
+    server.use(
+      http.get('/api/super-admin/users', ({ request }) =>
+        new URL(request.url).searchParams.has('sort')
+          ? HttpResponse.json({ message: ['property sort should not exist'] }, { status: 400 })
+          : HttpResponse.json({ items: [{ ...owner, hotels: undefined }], total: 1 }),
+      ),
+    )
+    renderWithQuery(<SuperAdminUsersPage />)
+    expect(await screen.findByText('Demo Owner')).toBeInTheDocument()
+    expect(screen.getByText('1 hotel')).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+  })
 })

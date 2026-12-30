@@ -114,6 +114,8 @@ export function SuperAdminUsersPage() {
     placeholderData: keepPreviousData,
   })
   const counts = list.data?.counts
+  // An older server can't filter: show the plain list, without tabs that wouldn't work.
+  const legacy = !!list.data?.legacy
 
   const save = useMutation({
     mutationFn: (p: Pending) =>
@@ -167,6 +169,7 @@ export function SuperAdminUsersPage() {
   return (
     <div className="space-y-5" data-testid="super-admin-users-page">
       <ListHeader title="All users" subtitle="Everyone with an EzyHotels account: owners, hotel staff, guests and platform staff." />
+      {!legacy && (
       <ListTabs
         label="User type"
         value={tab}
@@ -176,6 +179,7 @@ export function SuperAdminUsersPage() {
         }}
         tabs={TABS.map((t) => ({ ...t, count: counts?.[t.key as UserCounts] }))}
       />
+      )}
       <Toolbar>
         <SearchBox
           label="Search directory"
@@ -186,7 +190,7 @@ export function SuperAdminUsersPage() {
             setPage(1)
           }}
         />
-        <SortSelect value={sort} onChange={(s) => { setSort(s); setPage(1) }} options={SORTS} />
+        {!legacy && <SortSelect value={sort} onChange={(s) => { setSort(s); setPage(1) }} options={SORTS} />}
       </Toolbar>
       <DataTable
         caption="Users"

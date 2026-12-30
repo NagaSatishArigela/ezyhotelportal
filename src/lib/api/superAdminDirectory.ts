@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { api } from '@/lib/api'
 
 /** Super admin directory: users, owners and hotels lists. */
@@ -64,6 +65,8 @@ export interface DirectoryPage<T, C extends string> {
   limit?: number
   /** Newer servers: a count for every tab, following the search. */
   counts?: Partial<Record<C, number>>
+  /** An older server refused the new filters: this is the plain search result. */
+  legacy?: boolean
 }
 
 export type UserCounts = 'all' | UserType | 'suspended' | 'deleted'
@@ -83,13 +86,28 @@ function clean<T extends object>(params: T): Partial<T> {
   return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '')) as Partial<T>
 }
 
+/**
+ * An older server rejects the tab and sort filters (400). Then ask again with
+ * the plain search it knows, so the list still loads while the servers catch up.
+ */
+async function list<T, C extends string>(path: string, params: ListParams & object): Promise<DirectoryPage<T, C>> {
+  try {
+    return (await api.get<DirectoryPage<T, C>>(path, { params: clean(params) })).data
+  } catch (e) {
+    if (!isAxiosError(e) || e.response?.status !== 400) throw e
+    const { q, page, limit } = params
+    const data = (await api.get<DirectoryPage<T, C>>(path, { params: clean({ q, page, limit }) })).data
+    return { ...data, counts: undefined, legacy: true }
+  }
+}
+
 export const directoryApi = {
-  users: async (params: ListParams & { type?: UserType; status?: AccountStatus }) =>
-    (await api.get<DirectoryPage<DirectoryUser, UserCounts>>('/super-admin/users', { params: clean(params) })).data,
-  owners: async (params: ListParams & { status?: AccountStatus }) =>
-    (await api.get<DirectoryPage<DirectoryOwner, OwnerCounts>>('/super-admin/owners', { params: clean(params) })).data,
-  hotels: async (params: ListParams & { group?: HotelGroup }) =>
-    (await api.get<DirectoryPage<DirectoryHotel, HotelCounts>>('/super-admin/properties', { params: clean(params) })).data,
+  users: (params: ListParams & { type?: UserType; status?: AccountStatus }) =>
+    list<DirectoryUser, UserCounts>('/super-admin/users', params),
+  owners: (params: ListParams & { status?: AccountStatus }) =>
+    list<DirectoryOwner, OwnerCounts>('/super-admin/owners', params),
+  hotels: (params: ListParams & { group?: HotelGroup }) =>
+    list<DirectoryHotel, HotelCounts>('/super-admin/properties', params),
   updateUser: (id: string, body: { globalRole?: PlatformRole; status?: AccountStatus }) =>
     api.patch('/super-admin/users/' + id, body),
   setHotelSuspended: (id: string, suspended: boolean) =>
