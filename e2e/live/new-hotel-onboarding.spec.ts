@@ -82,6 +82,9 @@ async function signUp(phone: string, email: string, password: string) {
 }
 
 async function signInAs(page: Page, email: string, password: string) {
+  // Start signed out: a session kept for this tab would skip the sign-in page.
+  await page.goto('/login')
+  await page.evaluate(() => sessionStorage.clear())
   await page.goto('/login')
   await page.getByTestId('email-input').fill(email)
   await page.getByTestId('password-input').fill(password)
