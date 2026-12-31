@@ -343,12 +343,11 @@ test.describe('Happy Path — Owner Onboarding', () => {
     await page.getByPlaceholder('As on government ID').fill('Persistent Owner')
     await expect(page.getByText(/Saved/)).toBeVisible({ timeout: 5000 })
 
-    // A reload signs the owner out (tokens are memory-only). Personal details are
-    // not kept in the browser (develop): they come back from the server snapshot.
+    // A reload keeps the owner signed in (the session is renewed from this tab).
+    // Personal details are not kept in the browser: they come back from the server snapshot.
     await page.reload()
-    await expect(page).toHaveURL(/\/login/, { timeout: 6000 })
-    await loginAsOwner(page)
-    await expect(page.getByPlaceholder('As on government ID')).toHaveValue('Persistent Owner')
+    await expect(page).toHaveURL(/\/owner\/onboarding/, { timeout: 6000 })
+    await expect(page.getByPlaceholder('As on government ID')).toHaveValue('Persistent Owner', { timeout: 6000 })
   })
 
   test('Continue keeps step 1 off the browser and sends no partial step save', async ({ page }) => {
