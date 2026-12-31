@@ -131,7 +131,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <div>
             <h1 className="font-display font-semibold text-navy-900 text-base">
               {NAV_ITEMS.find((n) => pathname === n.href || pathname.startsWith(n.href + '/'))
-                ?.label ?? 'Admin'}
+                ?.label ?? (pathname === '/account' ? 'My profile' : 'Admin')}
             </h1>
             <p className="text-xs text-navy-400">EzyHotels Operations Console</p>
           </div>

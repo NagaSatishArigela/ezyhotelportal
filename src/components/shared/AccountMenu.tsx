@@ -1,7 +1,9 @@
-import { ChevronDown, LogOut } from 'lucide-react'
+import { ChevronDown, LogOut, UserRound } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
 import { useAuth } from '@/hooks/useAuth'
 import { useSignOut } from '@/hooks/useSignOut'
 import { cn } from '@/lib/utils'
+import { accountInitials } from '@/lib/account-labels'
 import type { Role } from '@/types'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -22,17 +24,6 @@ const ROLE_LABEL: Record<Role, string> = {
   manager: 'Manager',
   hotel_admin: 'Manager',
   staff: 'Front desk',
-}
-
-export function accountInitials(name?: string, fallback = '?'): string {
-  const letters = (name ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('')
-  return letters || fallback
 }
 
 interface AccountMenuProps {
@@ -89,6 +80,12 @@ export function AccountMenu({ roleLine, context, showName = true, className }: A
             <p className="mt-1 truncate text-xs text-navy-500">{[role, context].filter(Boolean).join(' · ')}</p>
           )}
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild className="gap-2 py-2">
+          <Link to="/account" data-testid="account-profile-link">
+            <UserRound size={15} aria-hidden /> My profile
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={signOut} data-testid="account-sign-out" className="gap-2 py-2">
           <LogOut size={15} aria-hidden /> Sign out

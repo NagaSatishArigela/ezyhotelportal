@@ -103,6 +103,7 @@ const TITLES: [string, string][] = [
   ['/owner/settings', 'Settings'],
   ['/owner/notifications', 'Notifications'],
   ['/owner/status', 'Property setup'],
+  ['/account', 'My profile'],
 ]
 
 export function pageTitle(pathname: string): string {

@@ -15,6 +15,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as ListPropertyRouteImport } from './routes/list-property'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as OwnerRouteRouteImport } from './routes/owner/route'
 import { Route as SsoRouteImport } from './routes/sso'
 import { Route as SuperAdminRouteRouteImport } from './routes/super-admin/route'
@@ -99,6 +100,11 @@ const ListPropertyRoute = ListPropertyRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OwnerRouteRoute = OwnerRouteRouteImport.update({
@@ -389,6 +395,7 @@ export interface FileRoutesByFullPath {
   '/join': typeof JoinRoute
   '/list-property': typeof ListPropertyRoute
   '/login': typeof LoginRoute
+  '/account': typeof AccountRoute
   '/sso': typeof SsoRoute
   '/owner/onboarding': typeof OwnerOnboardingRouteRouteWithChildren
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -451,6 +458,7 @@ export interface FileRoutesByTo {
   '/join': typeof JoinRoute
   '/list-property': typeof ListPropertyRoute
   '/login': typeof LoginRoute
+  '/account': typeof AccountRoute
   '/sso': typeof SsoRoute
   '/owner/onboarding': typeof OwnerOnboardingRouteRouteWithChildren
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -514,6 +522,7 @@ export interface FileRoutesById {
   '/join': typeof JoinRoute
   '/list-property': typeof ListPropertyRoute
   '/login': typeof LoginRoute
+  '/account': typeof AccountRoute
   '/sso': typeof SsoRoute
   '/owner/onboarding': typeof OwnerOnboardingRouteRouteWithChildren
   '/admin/analytics': typeof AdminAnalyticsRoute
@@ -579,6 +588,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/list-property'
     | '/login'
+    | '/account'
     | '/sso'
     | '/owner/onboarding'
     | '/admin/analytics'
@@ -641,6 +651,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/list-property'
     | '/login'
+    | '/account'
     | '/sso'
     | '/owner/onboarding'
     | '/admin/analytics'
@@ -703,6 +714,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/list-property'
     | '/login'
+    | '/account'
     | '/sso'
     | '/owner/onboarding'
     | '/admin/analytics'
@@ -767,6 +779,7 @@ export interface RootRouteChildren {
   JoinRoute: typeof JoinRoute
   ListPropertyRoute: typeof ListPropertyRoute
   LoginRoute: typeof LoginRoute
+  AccountRoute: typeof AccountRoute
   SsoRoute: typeof SsoRoute
 }
 
@@ -812,6 +825,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/owner': {
@@ -1373,6 +1393,7 @@ const rootRouteChildren: RootRouteChildren = {
   JoinRoute: JoinRoute,
   ListPropertyRoute: ListPropertyRoute,
   LoginRoute: LoginRoute,
+  AccountRoute: AccountRoute,
   SsoRoute: SsoRoute,
 }
 export const routeTree = rootRouteImport
