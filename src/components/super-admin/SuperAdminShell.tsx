@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { LogOut, Menu, X } from 'lucide-react'
+import { Link, useRouterState } from '@tanstack/react-router'
+import { Menu, X } from 'lucide-react'
 import { EzyMark, EzyWordmark } from '@/components/brand/EzyLogo'
 import { cn } from '@/lib/utils'
-import { useAuth } from '@/hooks/useAuth'
 import { useUIStore } from '@/store/ui.store'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { AccountMenu } from '@/components/shared/AccountMenu'
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip'
 import { SUPER_ADMIN_NAV, currentNavPage, isNavActive } from '@/lib/super-admin-nav'
 
@@ -73,8 +72,6 @@ function Brand({ small }: { small: boolean }) {
 }
 
 export function SuperAdminShell({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
   const collapsed = useUIStore((s) => s.sidebarCollapsed)
   const toggle = useUIStore((s) => s.toggleSidebar)
   const pathname = useRouterState({ select: (s) => s.location.pathname })
@@ -90,18 +87,6 @@ export function SuperAdminShell({ children }: { children: React.ReactNode }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [drawer])
-
-  const initials =
-    (user?.name ?? user?.phone ?? 'SA')
-      .split(' ')
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase() ?? '')
-      .join('') || 'SA'
-
-  const signOut = () => {
-    logout()
-    navigate({ to: '/login' })
-  }
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -119,36 +104,6 @@ export function SuperAdminShell({ children }: { children: React.ReactNode }) {
           <nav className="flex-1 overflow-y-auto py-3" aria-label="Super admin navigation">
             <NavLinks collapsed={collapsed} pathname={pathname} tab={tab} />
           </nav>
-          <div className={cn('border-t border-border p-3', collapsed && 'flex flex-col items-center gap-2 p-2')}>
-            {!collapsed && (
-              <div className="mb-2 flex items-center gap-2">
-                <Avatar className="h-7 w-7">
-                  <AvatarFallback className="bg-primary-100 text-xs font-bold text-primary-700">{initials}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-navy-900">{user?.name ?? user?.phone}</p>
-                  <p className="truncate text-[11px] text-navy-400">{user?.email ?? 'Super admin'}</p>
-                </div>
-              </div>
-            )}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  onClick={signOut}
-                  className={cn(
-                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-navy-500 transition-colors hover:bg-navy-50 hover:text-error-600',
-                    collapsed && 'justify-center',
-                  )}
-                  aria-label="Sign out"
-                  data-testid="super-admin-logout-btn"
-                >
-                  <LogOut size={15} aria-hidden />
-                  {!collapsed && <span>Sign out</span>}
-                </button>
-              </TooltipTrigger>
-              {collapsed && <TooltipContent side="right">Sign out</TooltipContent>}
-            </Tooltip>
-          </div>
         </aside>
 
         {/* Menu: phones */}
@@ -165,14 +120,6 @@ export function SuperAdminShell({ children }: { children: React.ReactNode }) {
               <nav className="flex-1 overflow-y-auto py-3" aria-label="Super admin menu">
                 <NavLinks collapsed={false} pathname={pathname} tab={tab} onNavigate={() => setDrawerFor(null)} />
               </nav>
-              <div className="border-t border-border p-3">
-                <button
-                  onClick={signOut}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm text-navy-600 hover:bg-navy-50 hover:text-error-600"
-                >
-                  <LogOut size={15} aria-hidden /> Sign out
-                </button>
-              </div>
             </div>
           </div>
         )}
@@ -202,11 +149,8 @@ export function SuperAdminShell({ children }: { children: React.ReactNode }) {
                 <span className="font-semibold text-navy-900">{page.label}</span>
               </p>
             )}
-            <div className="ml-auto flex items-center gap-3">
-              <Avatar className="h-8 w-8">
-                <AvatarFallback className="bg-primary-100 text-sm font-bold text-primary-700">{initials}</AvatarFallback>
-              </Avatar>
-              <span className="hidden text-sm font-medium text-navy-700 sm:block">{user?.name ?? user?.phone}</span>
+            <div className="ml-auto flex items-center">
+              <AccountMenu />
             </div>
           </header>
           <main className="flex-1 overflow-auto p-4 md:p-6 lg:p-8">{children}</main>

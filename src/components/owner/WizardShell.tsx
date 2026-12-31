@@ -1,19 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useShallow } from 'zustand/react/shallow'
-import { Shield, LogOut } from 'lucide-react'
+import { Shield } from 'lucide-react'
 import { EzyMark, EzyWordmark } from '@/components/brand/EzyLogo'
 import { toast } from 'sonner'
 import { useOnboardingStore } from '@/store/onboarding.store'
-import { useAuth } from '@/hooks/useAuth'
 import { StepProgress } from '@/components/shared/StepProgress'
 import { AutoSaveIndicator } from '@/components/shared/AutoSaveIndicator'
 import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { AccountMenu } from '@/components/shared/AccountMenu'
 
 const WIZARD_STEPS = [
   { number: 1, label: 'Account & owner',  sublabel: 'Identity verified' },
@@ -46,7 +41,6 @@ export function WizardShell({
   nextDisabled = false,
   hideFooter = false,
 }: WizardShellProps) {
-  const { user, logout } = useAuth()
   const { currentStep, completedSteps, setCurrentStep, completeStep, onBeforeNext } = useOnboardingStore(
     useShallow((s) => ({
       currentStep: s.currentStep,
@@ -148,31 +142,7 @@ export function WizardShell({
               style={{ width: `${(activeStep / WIZARD_STEPS.length) * 100}%` }}
             />
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 rounded-full">
-                <Avatar className="h-9 w-9 cursor-pointer">
-                  <AvatarFallback className="bg-primary-100 text-primary-700 font-semibold text-sm">
-                    {user?.avatarInitials ?? "O"}
-                  </AvatarFallback>
-                </Avatar>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <div className="px-3 py-2">
-                <p className="text-sm font-semibold text-navy-900">{user?.name}</p>
-                <p className="text-xs text-navy-400 truncate">{user?.email}</p>
-              </div>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => { logout(); navigate({ to: "/login" }) }}
-                className="text-error-500"
-              >
-                <LogOut size={14} aria-hidden />
-                Sign out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <AccountMenu showName={false} />
         </header>
 
         <main data-testid="wizard-main" className="absolute inset-x-0 top-16 bottom-[79px] overflow-y-auto overscroll-contain thin-scroll">

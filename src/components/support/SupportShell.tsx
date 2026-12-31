@@ -1,15 +1,8 @@
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { LayoutDashboard, Ticket, Users, LogOut } from 'lucide-react'
+import { Link, useRouterState } from '@tanstack/react-router'
+import { LayoutDashboard, Ticket, Users } from 'lucide-react'
 import { EzyMark, EzyWordmark } from '@/components/brand/EzyLogo'
 import { cn } from '@/lib/utils'
-import { useAuth } from '@/hooks/useAuth'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { AccountMenu } from '@/components/shared/AccountMenu'
 
 const NAV_ITEMS = [
   { href: '/support/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -18,8 +11,6 @@ const NAV_ITEMS = [
 ]
 
 export function SupportShell({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
 
   return (
@@ -54,41 +45,14 @@ export function SupportShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="border-t border-border p-3">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="flex w-full items-center gap-2 rounded-lg p-2 hover:bg-navy-50">
-                <Avatar className="h-8 w-8 shrink-0">
-                  <AvatarFallback className="text-xs font-semibold bg-navy-100 text-navy-600">
-                    {user?.avatarInitials}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 text-left">
-                  <p className="text-xs font-semibold text-navy-900 truncate">{user?.name}</p>
-                  <p className="text-[10px] text-navy-400">Support Agent</p>
-                </div>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => {
-                  logout()
-                  navigate({ to: '/login' })
-                }}
-                className="text-error-500"
-              >
-                <LogOut size={14} /> Sign out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
       </aside>
 
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="flex h-16 items-center px-6 border-b border-border bg-white">
+        <header className="flex h-16 items-center justify-between gap-3 px-4 md:px-6 border-b border-border bg-white">
           <h1 className="font-display font-semibold text-navy-900">
             {NAV_ITEMS.find((n) => pathname.startsWith(n.href))?.label ?? 'Support'}
           </h1>
+          <AccountMenu />
         </header>
         <nav
           className="md:hidden flex gap-2 overflow-x-auto border-b border-border bg-white px-4 py-2"

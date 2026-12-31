@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Check, ChevronsUpDown, LogOut, Menu, QrCode, Search, UserPlus } from 'lucide-react'
+import { Check, ChevronsUpDown, Menu, QrCode, Search, UserPlus } from 'lucide-react'
 import { EzyMark } from '@/components/brand/EzyLogo'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import {
@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils'
 import type { PartnerProperty } from '@/types'
 import { buildNavGroups, isActivePath, pageTitle, type NavGroup } from './nav'
 import { NotificationBell } from './NotificationBell'
+import { AccountMenu } from '@/components/shared/AccountMenu'
 
 function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || 'P'
@@ -292,11 +293,9 @@ export function PartnerShell({ children }: { children: React.ReactNode }) {
 }
 
 function ShellFrame({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth()
-  const { propertyId, isOwner, isManager, isLive, role } = useActiveProperty()
+  const { user } = useAuth()
+  const { propertyId, property, isOwner, isManager, isLive, role } = useActiveProperty()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const navigate = useNavigate()
-  const qc = useQueryClient()
   const [menuOpen, setMenuOpen] = useState(false)
   const isOwnerUser = user?.role === 'owner'
   const deskOn = !!propertyId && isLive
@@ -323,35 +322,8 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
     badges: { attention: today?.attention?.length ?? 0, handover: handoverBadge, formC: today?.formCDue ?? 0 },
   })
 
-  const signOut = () => {
-    logout()
-    qc.clear()
-    navigate({ to: '/login' })
-  }
-
   const roleLine = isOwner ? 'Owner · all access' : role === 'STAFF' ? 'Front desk' : isManager ? 'Front-desk manager' : ''
   const managerNotLive = !isLive && !isOwnerUser
-
-  const userBlock = (compact?: boolean) => (
-    <div className="flex items-center gap-2.5 border-t border-border px-2 pt-3">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-50 text-[13px] font-bold text-primary-800">
-        {user?.avatarInitials ?? initials(user?.name ?? '')}
-      </span>
-      <span className={cn('flex min-w-0 flex-1 flex-col', compact && 'hidden xl:flex')}>
-        <span className="truncate text-sm font-semibold text-navy-900">{user?.name}</span>
-        <span className="truncate text-xs text-navy-600">{roleLine}</span>
-      </span>
-      <button
-        type="button"
-        onClick={signOut}
-        aria-label="Sign out"
-        title="Sign out"
-        className={cn('inline-flex h-9 w-9 items-center justify-center rounded-[8px] text-navy-600 hover:bg-navy-50 hover:text-error-700', compact && 'hidden xl:inline-flex')}
-      >
-        <LogOut size={16} aria-hidden />
-      </button>
-    </div>
-  )
 
   const brand = (compact?: boolean) => (
     <div className={cn('flex items-center gap-2.5 px-2', compact && 'justify-center xl:justify-start')}>
@@ -371,7 +343,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       >
         {brand(true)}
         <NavList groups={groups} pathname={pathname} compact />
-        <div className="mt-auto">{userBlock(true)}</div>
       </nav>
 
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
@@ -381,7 +352,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           <div className="flex h-full flex-col gap-5">
             {brand()}
             <NavList groups={groups} pathname={pathname} onNavigate={() => setMenuOpen(false)} />
-            <div className="mt-auto">{userBlock()}</div>
           </div>
         </DialogContent>
       </Dialog>
@@ -398,6 +368,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             <Menu size={18} aria-hidden />
           </button>
           <PropertySwitcher compactLabel />
+          <AccountMenu roleLine={roleLine} context={property?.name} className="ml-auto" />
         </div>
 
         <div className="mx-auto flex max-w-[1240px] flex-col gap-3.5">
@@ -409,13 +380,16 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
                 <IstClock />
               </div>
             </div>
-            {deskOn && (
-              <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
-                <FindBooking propertyId={propertyId as string} />
-                <DeskButtons />
-                {isOwner && <NotificationBell />}
-              </div>
-            )}
+            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+              {deskOn && (
+                <>
+                  <FindBooking propertyId={propertyId as string} />
+                  <DeskButtons />
+                  {isOwner && <NotificationBell />}
+                </>
+              )}
+              <AccountMenu roleLine={roleLine} context={property?.name} className="hidden md:inline-flex" />
+            </div>
           </header>
 
           {managerNotLive ? (

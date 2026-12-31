@@ -3,15 +3,20 @@ import { Clock } from 'lucide-react'
 import { useAuthStore } from '@/store/auth.store'
 import { useSessionExpiry } from '@/hooks/useSessionExpiry'
 import { useNavigate } from '@tanstack/react-router'
+import { queryClient } from '@/lib/queryClient'
+import { currentPath } from '@/lib/return-to'
 
 export function SessionExpiryWarning() {
   const { logout } = useAuthStore()
   const [extending, setExtending] = useState(false)
   const navigate = useNavigate()
   // Access-token expiry remains recoverable while the refresh session is valid.
+  // When it does end, the login page says so and brings the person back here.
   const { showWarning, secondsLeft, retrySeconds, error, extend, dismiss } = useSessionExpiry(() => {
+    const here = currentPath()
     logout()
-    navigate({ to: '/login' })
+    queryClient.clear()
+    navigate({ to: '/login', search: { reason: 'expired', redirect: here } })
   })
 
   if (!showWarning) return null
@@ -34,7 +39,8 @@ export function SessionExpiryWarning() {
   const handleLogout = () => {
     dismiss()
     logout()
-    navigate({ to: '/login' })
+    queryClient.clear()
+    navigate({ to: '/login', search: { reason: 'signed-out' } })
   }
 
   return (
@@ -47,7 +53,7 @@ export function SessionExpiryWarning() {
           <div>
             <p id="session-warning-title" className="font-semibold text-navy-900">{secondsLeft > 0 ? 'Session expiring soon' : 'Session renewal interrupted'}</p>
             <p className="text-sm text-navy-600 mt-0.5">
-              Stay logged in to keep working without interruption.
+              Stay signed in to keep working without interruption.
             </p>
           </div>
         </div>
@@ -70,14 +76,14 @@ export function SessionExpiryWarning() {
             disabled={extending || retrySeconds > 0}
             className="w-full rounded-[10px] bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60 transition-colors"
           >
-            {extending ? 'Extending session…' : retrySeconds > 0 ? `Retrying in ${retrySeconds}s` : 'Stay logged in'}
+            {extending ? 'Extending session…' : retrySeconds > 0 ? `Retrying in ${retrySeconds}s` : 'Stay signed in'}
           </button>
           <button
             type="button"
             onClick={handleLogout}
             className="w-full rounded-[10px] border border-border bg-white px-4 py-2.5 text-sm font-semibold text-navy-600 hover:bg-navy-50 transition-colors"
           >
-            Log out
+            Sign out
           </button>
         </div>
       </div>

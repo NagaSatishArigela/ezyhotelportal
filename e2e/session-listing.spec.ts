@@ -87,13 +87,13 @@ test('listing controls fit on mobile and remain exclusive', async ({ page }) => 
   await page.screenshot({ path: 'test-results/listing-mobile.png', fullPage: true })
 })
 
-test('Stay logged in recovers from 503 after access-token expiry', async ({ page }) => {
+test('Stay signed in recovers from 503 after access-token expiry', async ({ page }) => {
   const calls = await setup(page, { exp: 1, refreshFailure: 503 })
   await page.getByTestId('login-button').click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.getByRole('alert')).toContainText('temporarily unavailable')
   await expect(page.getByText('Session renewal interrupted')).toBeVisible({ timeout: 4000 })
-  await page.getByRole('button', { name: 'Stay logged in', exact: true }).click()
+  await page.getByRole('button', { name: 'Stay signed in', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(calls.filter(c => c.path === '/auth/refresh-token')).toHaveLength(2)
   await expect(page).not.toHaveURL(/\/login/)
