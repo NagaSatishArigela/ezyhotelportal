@@ -50,7 +50,7 @@ export function SupportShell({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1 flex-col overflow-hidden">
         <header className="flex h-16 items-center justify-between gap-3 px-4 md:px-6 border-b border-border bg-white">
           <h1 className="font-display font-semibold text-navy-900">
-            {NAV_ITEMS.find((n) => pathname.startsWith(n.href))?.label ?? 'Support'}
+            {NAV_ITEMS.find((n) => pathname.startsWith(n.href))?.label ?? (pathname === '/account' ? 'My profile' : 'Support')}
           </h1>
           <AccountMenu />
         </header>

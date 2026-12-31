@@ -71,12 +71,24 @@ test.describe('Auth — Login flows', () => {
     await expect(page).toHaveURL('/forgot-password')
   })
 
-  test('forgot password form shows success state', async ({ page }) => {
+  test('forgot password emails a code, then sets a new password', async ({ page }) => {
+    await page.route('**/api/auth/password/forgot', async (route) => {
+      await route.fulfill({ json: { sent: true, expiresIn: 900, code: '123456' } })
+    })
+    await page.route('**/api/auth/password/reset', async (route) => {
+      await route.fulfill({ json: { reset: true } })
+    })
     await page.goto('/forgot-password')
     await page.getByPlaceholder('you@example.com').fill('owner@demo.com')
-    await page.getByRole('button', { name: 'Send reset link' }).click()
-    await expect(page.getByText('Check your inbox')).toBeVisible({ timeout: 3000 })
-    await expect(page.getByText('owner@demo.com')).toBeVisible()
+    await page.getByRole('button', { name: 'Email me a code' }).click()
+    await expect(page.getByRole('heading', { name: 'Set a new password' })).toBeVisible()
+    await expect(page.getByTestId('staging-reset-code')).toContainText('123456')
+    await page.getByLabel('Code from the email').fill('123456')
+    await page.getByLabel('New password', { exact: true }).fill('Fresh@2026x')
+    await page.getByLabel('New password again').fill('Fresh@2026x')
+    await page.getByRole('button', { name: 'Set new password' }).click()
+    await expect(page).toHaveURL(/\/login\?reason=password-reset/)
+    await expect(page.getByTestId('login-notice')).toHaveText('Your password is changed. Sign in with the new one.')
   })
 
   test('a full page reload signs the user out (tokens are memory-only)', async ({ page }) => {

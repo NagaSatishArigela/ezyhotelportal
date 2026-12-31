@@ -1,12 +1,13 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { AccountMenu, accountInitials } from '@/components/shared/AccountMenu'
+import { AccountMenu } from '@/components/shared/AccountMenu'
+import { accountInitials } from '@/lib/account-labels'
 import { useAuthStore } from '@/store/auth.store'
 import type { User } from '@/types'
 
 const navigate = vi.hoisted(() => vi.fn())
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate, Link: ({ children, to, ...rest }: { children: React.ReactNode; to: string }) => <a href={to} {...rest}>{children}</a> }))
 
 const owner: User = { id: 'u1', name: 'Ramesh Kumar', email: 'ramesh@example.test', phone: '9848012345', role: 'owner', avatarInitials: 'RK', onboardingStatus: 'approved' }
 
@@ -25,6 +26,7 @@ describe('AccountMenu', () => {
     expect(menu).toHaveTextContent('Ramesh Kumar')
     expect(menu).toHaveTextContent('ramesh@example.test')
     expect(menu).toHaveTextContent('Owner · all access · Sea View Inn')
+    expect(screen.getByRole('menuitem', { name: 'My profile' })).toHaveAttribute('href', '/account')
   })
 
   it('signs out and tells the login page why', async () => {

@@ -1,16 +1,17 @@
 import type { Role } from '@/types'
 
 /** Why the login page is showing, so it can say so in plain words. */
-export type LoginReason = 'signed-out' | 'expired' | 'security'
+export type LoginReason = 'signed-out' | 'expired' | 'security' | 'password-reset'
 
 export const LOGIN_NOTICE: Record<LoginReason, string> = {
   'signed-out': "You've signed out.",
   expired: 'Your session ended. Sign in to carry on where you left off.',
   security: 'For your security, please sign in again.',
+  'password-reset': 'Your password is changed. Sign in with the new one.',
 }
 
 export function parseLoginReason(value: unknown): LoginReason | undefined {
-  return value === 'signed-out' || value === 'expired' || value === 'security' ? value : undefined
+  return value === 'signed-out' || value === 'expired' || value === 'security' || value === 'password-reset' ? value : undefined
 }
 
 /**
