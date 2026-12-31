@@ -1,5 +1,6 @@
+import './radix-jsdom'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AccountMenu, accountInitials } from '@/components/shared/AccountMenu'
 import { useAuthStore } from '@/store/auth.store'
@@ -20,7 +21,9 @@ describe('AccountMenu', () => {
   it('shows who is signed in, with role and hotel', async () => {
     const user = userEvent.setup()
     render(<AccountMenu roleLine="Owner · all access" context="Sea View Inn" />)
-    await user.click(screen.getByRole('button', { name: 'Account menu for Ramesh Kumar' }))
+    // Radix menus open from the keyboard in jsdom (it has no real pointer events).
+    screen.getByRole('button', { name: 'Account menu for Ramesh Kumar' }).focus()
+    await user.keyboard('{Enter}')
     const menu = await screen.findByTestId('account-menu')
     expect(menu).toHaveTextContent('Ramesh Kumar')
     expect(menu).toHaveTextContent('ramesh@example.test')
@@ -30,8 +33,9 @@ describe('AccountMenu', () => {
   it('signs out and tells the login page why', async () => {
     const user = userEvent.setup()
     render(<AccountMenu />)
-    await user.click(screen.getByRole('button', { name: 'Account menu for Ramesh Kumar' }))
-    await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+    screen.getByRole('button', { name: 'Account menu for Ramesh Kumar' }).focus()
+    await user.keyboard('{Enter}')
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
     expect(useAuthStore.getState().isAuthenticated).toBe(false)
     expect(navigate).toHaveBeenCalledWith({ to: '/login', search: { reason: 'signed-out' } })
   })
