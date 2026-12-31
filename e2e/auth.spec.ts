@@ -84,7 +84,7 @@ test.describe('Auth — Login flows', () => {
     await expect(page.getByRole('heading', { name: 'Set a new password' })).toBeVisible()
     await expect(page.getByTestId('staging-reset-code')).toContainText('123456')
     await page.getByLabel('Code from the email').fill('123456')
-    await page.getByLabel('New password', { exact: true }).fill('Fresh@2026x')
+    await page.getByLabel(/^New password\*?$/).fill('Fresh@2026x')
     await page.getByLabel('New password again').fill('Fresh@2026x')
     await page.getByRole('button', { name: 'Set new password' }).click()
     await expect(page).toHaveURL(/\/login\?reason=password-reset/)
