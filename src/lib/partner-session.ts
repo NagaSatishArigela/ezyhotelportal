@@ -136,8 +136,19 @@ export function canUseOwnerPages(pathname?: string): boolean {
 }
 
 /** beforeLoad guard for the partner portal layout. */
+/** Pages front desk staff don't use: prices, reviews and disputes. */
+export const NOT_FOR_STAFF_PATHS = ['/owner/rooms', '/owner/reviews', '/owner/disputes'] as const
+
+function activeRoleIsStaff(): boolean {
+  const { properties, activePropertyId } = usePropertyStore.getState()
+  return properties.find((p) => p.id === activePropertyId)?.role === 'STAFF'
+}
+
 export function guardPartnerPath(pathname: string) {
   if (isOwnerOnlyPath(pathname) && !canUseOwnerPages(pathname)) {
+    throw redirect({ to: '/owner/today' })
+  }
+  if (activeRoleIsStaff() && NOT_FOR_STAFF_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
     throw redirect({ to: '/owner/today' })
   }
 }

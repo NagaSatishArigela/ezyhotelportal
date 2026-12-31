@@ -22,9 +22,24 @@ export interface NavBadges {
   formC: number
 }
 
-/** Nav groups exactly as the prototype's navGroups; Business is for owners only. */
-export function buildNavGroups(opts: { isOwner: boolean; isLive: boolean; isOwnerUser: boolean; badges: NavBadges }): NavGroup[] {
-  const { isOwner, isLive, isOwnerUser, badges } = opts
+/**
+ * Nav groups as the prototype's navGroups. Business is for owners only, and
+ * front desk staff only see the desk and shift pages (no prices, reviews or
+ * disputes). `allows` drops pages the hotel's own permissions don't give.
+ */
+export function buildNavGroups(opts: {
+  isOwner: boolean
+  isLive: boolean
+  isOwnerUser: boolean
+  isStaff?: boolean
+  badges: NavBadges
+  allows?: (href: string) => boolean
+}): NavGroup[] {
+  const { isOwner, isLive, isOwnerUser, isStaff = false, badges, allows } = opts
+  const permitted = (list: NavGroup[]) =>
+    allows
+      ? list.map((g) => ({ ...g, items: g.items.filter((i) => i.locked || allows(i.href)) })).filter((g) => g.items.length > 0)
+      : list
   if (!isLive) {
     const lock = (href: string, label: string, icon: LucideIcon): NavItem => ({ href, label, icon, locked: true })
     return [
@@ -59,14 +74,16 @@ export function buildNavGroups(opts: { isOwner: boolean; isLive: boolean; isOwne
         { href: '/owner/register', label: 'Guest register', icon: ListChecks, badge: badges.formC },
       ],
     },
-    {
-      title: 'Property',
-      items: [
-        { href: '/owner/rooms', label: 'Rooms & pricing', icon: BedDouble },
-        { href: '/owner/reviews', label: 'Reviews', icon: Star },
-        { href: '/owner/disputes', label: 'Disputes', icon: Gavel },
-      ],
-    },
+    ...(isStaff
+      ? []
+      : [{
+          title: 'Property',
+          items: [
+            { href: '/owner/rooms', label: 'Rooms & pricing', icon: BedDouble },
+            { href: '/owner/reviews', label: 'Reviews', icon: Star },
+            { href: '/owner/disputes', label: 'Disputes', icon: Gavel },
+          ],
+        }]),
   ]
   if (isOwner) {
     groups.push({
@@ -82,7 +99,14 @@ export function buildNavGroups(opts: { isOwner: boolean; isLive: boolean; isOwne
   } else if (isOwnerUser) {
     groups.push({ title: 'Business', items: [{ href: '/owner/properties', label: 'All properties', icon: Building2 }] })
   }
-  return groups
+  return permitted(groups)
+}
+
+/** Pages where the front desk works, so the desk search and buttons belong on them. */
+export const DESK_PATHS = ['/owner/today', '/owner/bookings', '/owner/availability', '/owner/handover', '/owner/day-close', '/owner/register'] as const
+
+export function isDeskPath(pathname: string): boolean {
+  return DESK_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'))
 }
 
 const TITLES: [string, string][] = [

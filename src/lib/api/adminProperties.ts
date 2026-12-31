@@ -10,10 +10,18 @@ export type PropertyStatus =
   | 'suspended'
   | 'escalated'
 
+/** Who applied. Older servers send only ownerId, so this can be missing. */
+export interface OwnerContact {
+  name: string | null
+  email: string
+  phone: string
+}
+
 export interface PropertyQueueItem {
   id: string
   name: string
   ownerId: string
+  owner?: OwnerContact | null
   status: PropertyStatus
   submissionRef: string | null
   submittedAt: string | null
@@ -63,6 +71,7 @@ export interface AdminComplianceSummary {
 }
 
 export interface AdminPropertyDetail {
+  owner?: OwnerContact | null
   property: {
     id: string
     name: string

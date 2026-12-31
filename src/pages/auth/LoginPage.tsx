@@ -42,11 +42,12 @@ function rememberEmail(email: string, keep?: boolean) {
   } catch { /* Private browsing can refuse storage; signing in still works. */ }
 }
 
+// Only what the portal really does: no made-up figures or promises.
 const BRAND_FEATURES = [
-  { icon: TrendingUp, text: 'Real-time bookings & revenue dashboard' },
-  { icon: IndianRupee, text: 'Fast D+1 settlements with TDS tracking' },
-  { icon: Clock, text: 'Hourly & overnight pricing in one place' },
-  { icon: Shield, text: 'RBI-compliant KYC & secure payouts' },
+  { icon: Clock, text: 'Hourly and full-day stays, priced in one place' },
+  { icon: Shield, text: 'Front desk: check-ins, walk-ins and shift handover' },
+  { icon: TrendingUp, text: 'Bookings and earnings at a glance' },
+  { icon: IndianRupee, text: 'Weekly payouts with GST and TDS shown' },
 ]
 
 export function LoginPage({ listingProperty = false, reason, returnTo }: { listingProperty?: boolean; reason?: LoginReason; returnTo?: string }) {
@@ -288,8 +289,7 @@ export function LoginPage({ listingProperty = false, reason, returnTo }: { listi
             Grow your property business with EzyHotels
           </h2>
           <p className="text-white/75 text-base leading-relaxed mb-8">
-            India's fastest-growing hourly & overnight booking platform for hotels, resorts, and
-            homestays.
+            Hourly and overnight bookings for hotels, resorts and homestays.
           </p>
 
           {/* Feature list */}
@@ -302,24 +302,6 @@ export function LoginPage({ listingProperty = false, reason, returnTo }: { listi
                 <p className="text-sm text-white/90 font-medium">{text}</p>
               </div>
             ))}
-          </div>
-
-          {/* Social proof */}
-          <div className="mt-10 pt-6 border-t border-white/20 flex items-center gap-6">
-            <div>
-              <p className="font-display font-bold text-2xl">2,400+</p>
-              <p className="text-xs text-white/70 mt-0.5">Properties listed</p>
-            </div>
-            <div className="h-8 w-px bg-white/20" />
-            <div>
-              <p className="font-display font-bold text-2xl">₹12Cr+</p>
-              <p className="text-xs text-white/70 mt-0.5">Paid out to owners</p>
-            </div>
-            <div className="h-8 w-px bg-white/20" />
-            <div>
-              <p className="font-display font-bold text-2xl">4.8★</p>
-              <p className="text-xs text-white/70 mt-0.5">Owner satisfaction</p>
-            </div>
           </div>
         </div>
       </div>

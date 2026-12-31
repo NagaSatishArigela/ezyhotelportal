@@ -23,9 +23,11 @@ import { formatDate } from '@/lib/utils'
 import {
   adminPropertiesApi,
   type PropertyStatus,
+  type OwnerContact,
   type PropertyQueueItem,
   type RevisionItem,
 } from '@/lib/api/adminProperties'
+import { roomTypeLabel } from '@/lib/desk/labels'
 
 const QUEUE_TABS: { value: PropertyStatus; label: string }[] = [
   { value: 'pending_review', label: 'Pending review' },
@@ -45,10 +47,35 @@ const STATUS_BADGE: Record<PropertyStatus, BadgeProps['variant']> = {
   escalated: 'red',
 }
 
+const CATEGORY_LABEL: Record<string, string> = { budget: 'Budget', mid: 'Mid-market', premium: 'Premium' }
+
+function categoryLabel(value?: string | null): string {
+  return value ? CATEGORY_LABEL[value] ?? value : '—'
+}
+
+function formatPhone(phone: string): string {
+  return /^\d{10}$/.test(phone) ? `${phone.slice(0, 5)} ${phone.slice(5)}` : phone
+}
+
+/** Owner's name, or their email when they gave no name; never an id. */
+function ownerLine(owner?: OwnerContact | null): string {
+  if (!owner) return 'Owner details not available'
+  return [owner.name || owner.email, formatPhone(owner.phone)].filter(Boolean).join(' · ')
+}
+
+function OwnerCell({ owner }: { owner?: OwnerContact | null }) {
+  if (!owner) return <span className="text-navy-500">—</span>
+  return (
+    <div className="min-w-0">
+      <p className="truncate font-medium text-navy-900">{owner.name || owner.email}</p>
+      <p className="truncate text-xs text-navy-500">{formatPhone(owner.phone)}</p>
+    </div>
+  )
+}
+
 function AdminHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <div>
-      <p className="text-xs font-bold uppercase tracking-wider text-primary-600">Admin portal</p>
       <h1 className="font-display text-2xl font-bold text-navy-900">{title}</h1>
       {subtitle && <p className="mt-1 text-sm text-navy-500">{subtitle}</p>}
     </div>
@@ -80,7 +107,7 @@ function QueueTable({ items, onReview }: { items: PropertyQueueItem[]; onReview:
             <tr key={item.id} className="hover:bg-navy-50" data-testid={`queue-row-${item.id}`}>
               <td className="px-4 py-4 font-mono text-xs font-bold text-navy-900">{item.submissionRef ?? '—'}</td>
               <td className="px-4 py-4 font-semibold text-navy-900">{item.name}</td>
-              <td className="px-4 py-4 font-mono text-xs text-navy-500">{item.ownerId}</td>
+              <td className="px-4 py-4"><OwnerCell owner={item.owner} /></td>
               <td className="px-4 py-4 text-navy-500">{item.submittedAt ? formatDate(item.submittedAt) : '—'}</td>
               <td className="px-4 py-4 text-navy-500">{item.revisionCount}</td>
               <td className="px-4 py-4"><Badge variant={STATUS_BADGE[item.status]}>{item.status.replace('_', ' ')}</Badge></td>
@@ -158,7 +185,7 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
         <DialogHeader>
           <DialogTitle>{property?.name ?? 'Property detail'}</DialogTitle>
           <DialogDescription>
-            {property?.submissionRef ?? '—'} · Owner {property?.ownerId ?? '—'}
+            {property?.submissionRef ?? '—'} · {ownerLine(detail?.owner)}
           </DialogDescription>
         </DialogHeader>
 
@@ -171,7 +198,7 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
               <div><span className="text-navy-500">Office Reception mobile number</span><p className="font-semibold text-navy-900">{property.receptionMobile ?? 'Not provided'}</p></div>
               <div><span className="text-navy-500">Reception landline number (optional)</span><p className="font-semibold text-navy-900">{property.receptionLandline ?? 'Not provided'}</p></div>
               <div><span className="text-navy-500">Booking policy</span><p className="font-semibold text-navy-900">{property.bookingPolicy ?? '—'}</p></div>
-              <div><span className="text-navy-500">Category</span><p className="font-semibold text-navy-900">{property.category ?? '—'}</p></div>
+              <div><span className="text-navy-500">Category</span><p className="font-semibold text-navy-900">{categoryLabel(property.category)}</p></div>
               <div><span className="text-navy-500">Revision count</span><p className="font-semibold text-navy-900">{property.revisionCount} / 3</p></div>
               <div className="col-span-2">
                 <span className="text-navy-500">Address</span>
@@ -191,7 +218,7 @@ function PropertyDetailDialog({ propertyId, onClose }: { propertyId: string; onC
                 <ul className="space-y-1 text-sm">
                   {detail.roomTypes.map((rt) => (
                     <li key={rt.id} className="flex justify-between rounded-[8px] border border-border px-3 py-2">
-                      <span className="font-medium text-navy-900">{rt.type} × {rt.count}</span>
+                      <span className="font-medium text-navy-900">{roomTypeLabel(rt.type)} × {rt.count}</span>
                       <span className="text-navy-500">
                         {rt.hourlyRatePaise != null ? `₹${rt.hourlyRatePaise / 100}/hr` : ''}
                         {rt.fulldayRatePaise != null ? ` · ₹${rt.fulldayRatePaise / 100}/day` : ''}
