@@ -91,23 +91,45 @@ test.describe('Auth — Login flows', () => {
     await expect(page.getByTestId('login-notice')).toHaveText('Your password is changed. Sign in with the new one.')
   })
 
-  test('a full page reload signs the user out (tokens are memory-only)', async ({ page }) => {
-    // Admin lands on /admin/verification, which calls the live properties API —
-    // mock it so an unmocked 401 doesn't trigger logout and redirect back to /login.
+  test('a reload keeps the tab signed in and on the same page', async ({ page }) => {
     await page.route('**/api/admin/properties**', async (route) => {
       await route.fulfill({ json: { items: [], total: 0, page: 1, limit: 20 } })
     })
+    let renewals = 0
+    await page.route('**/api/auth/refresh-token', async (route) => {
+      renewals += 1
+      const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/=+$/, '')
+      const access = `${b64({ alg: 'none' })}.${b64({ sub: 'u-admin', exp: Math.floor(Date.now() / 1000) + 900 })}.sig`
+      await route.fulfill({ json: { accessToken: access, refreshToken: `mock-refresh-${renewals}`, tokenType: 'Bearer', expiresIn: 900 } })
+    })
 
-    // Log in first
     await page.goto('/login')
     await page.getByTestId('email-input').fill('admin@demo.com')
     await page.getByTestId('password-input').fill('demo1234')
     await page.getByTestId('login-button').click()
     await expect(page).toHaveURL('/admin/verification', { timeout: 5000 })
 
-    // A reload drops the in-memory tokens, so the sign-in page shows again.
+    await page.reload()
+    await expect(page).toHaveURL('/admin/verification')
+    await expect(page.getByTestId('account-menu-trigger')).toBeVisible()
+    expect(renewals).toBe(1)
+  })
+
+  test('a reload with a refused renewal key shows the sign-in page', async ({ page }) => {
+    await page.route('**/api/admin/properties**', async (route) => {
+      await route.fulfill({ json: { items: [], total: 0, page: 1, limit: 20 } })
+    })
+    await page.route('**/api/auth/refresh-token', async (route) => {
+      await route.fulfill({ status: 401, json: { success: false, statusCode: 401, error: 'Refresh token has been revoked' } })
+    })
     await page.goto('/login')
-    await expect(page).toHaveURL('/login')
+    await page.getByTestId('email-input').fill('admin@demo.com')
+    await page.getByTestId('password-input').fill('demo1234')
+    await page.getByTestId('login-button').click()
+    await expect(page).toHaveURL('/admin/verification', { timeout: 5000 })
+
+    await page.reload()
+    await expect(page).toHaveURL(/\/login\?redirect=/)
     await expect(page.getByTestId('login-button')).toBeVisible()
   })
 

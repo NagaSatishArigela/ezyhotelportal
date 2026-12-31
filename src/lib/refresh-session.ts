@@ -4,6 +4,14 @@ import { useAuthStore } from '@/store/auth.store'
 
 let pending: { token: string; promise: Promise<string> } | undefined
 let cooldown: { token: string; userId: string; until: number } | undefined
+let endedForSecurity = false
+
+/** True once when the server ended the session because it was used from another browser. */
+export function takeSecuritySignOut(): boolean {
+  const was = endedForSecurity
+  endedForSecurity = false
+  return was
+}
 
 export class RefreshRateLimitError extends Error {
   constructor(public readonly retryAt: number) {
@@ -61,7 +69,11 @@ export function refreshSession(): Promise<string> {
       cooldown = { token: refreshToken, userId: user.id, until }
       throw new RefreshRateLimitError(until)
     }
-    if ([401, 403].includes(error?.response?.status) && state.user?.id === user.id && state.refreshToken === refreshToken) state.logout()
+    if ([401, 403].includes(error?.response?.status) && state.user?.id === user.id && state.refreshToken === refreshToken) {
+      const body = error?.response?.data as { error?: { code?: string } } | undefined
+      endedForSecurity = body?.error?.code === 'session_security'
+      state.logout()
+    }
     throw error
   }).finally(() => { if (pending === entry) pending = undefined })
   pending = entry

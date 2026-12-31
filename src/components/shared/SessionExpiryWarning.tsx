@@ -5,6 +5,7 @@ import { useSessionExpiry } from '@/hooks/useSessionExpiry'
 import { useNavigate } from '@tanstack/react-router'
 import { queryClient } from '@/lib/queryClient'
 import { currentPath } from '@/lib/return-to'
+import { takeSecuritySignOut } from '@/lib/refresh-session'
 
 export function SessionExpiryWarning() {
   const { logout } = useAuthStore()
@@ -16,7 +17,7 @@ export function SessionExpiryWarning() {
     const here = currentPath()
     logout()
     queryClient.clear()
-    navigate({ to: '/login', search: { reason: 'expired', redirect: here } })
+    navigate({ to: '/login', search: { reason: takeSecuritySignOut() ? 'security' : 'expired', redirect: here } })
   })
 
   if (!showWarning) return null
