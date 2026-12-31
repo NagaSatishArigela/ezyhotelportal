@@ -22,36 +22,26 @@ interface AuthState {
   checkTokenExpiry: () => boolean // returns true if still valid
 }
 
-// Custom StateStorage: writes to both sessionStorage (always) and localStorage
-// (only when rememberMe=true). On read, tries sessionStorage first so the
-// current session wins, then falls back to localStorage for the remember-me path.
+// The session is kept per browser tab, in sessionStorage, so a reload or an
+// opened link keeps you signed in, and closing the tab signs you out there.
+// Only the renewal key (refresh token) is kept; the short-lived access token
+// stays in memory and is renewed at start-up. Nothing goes to localStorage,
+// so tabs never share or race one renewal key.
 const authStateStorage = {
   getItem: (name: string): string | null => {
     if (typeof window === 'undefined') return null
-    return sessionStorage.getItem(name) ?? localStorage.getItem(name)
+    // Older versions kept a copy in localStorage for "Remember me"; drop it.
+    localStorage.removeItem(name)
+    return sessionStorage.getItem(name)
   },
   setItem: (name: string, value: string): void => {
     if (typeof window === 'undefined') return
     try {
-      const parsed = JSON.parse(value) as {
-        state?: { rememberMe?: boolean; token?: unknown; refreshToken?: unknown }
-      }
-      // Strip BOTH tokens before any persistence — tokens are memory-only.
-      // sessionStorage is accessible to JS so an XSS payload could steal tokens
-      // from it. By keeping tokens exclusively in the Zustand in-memory store
-      // (not persisted), we eliminate the XSS token-theft attack surface.
-      // Users re-authenticate on page reload — correct behaviour for a financial
-      // operations portal where security outweighs convenience.
-      const { token: _t, refreshToken: _rt, ...safeState } = parsed.state ?? {}
-      const safe = JSON.stringify({ ...parsed, state: safeState })
-      sessionStorage.setItem(name, safe)
-      if (parsed?.state?.rememberMe) {
-        localStorage.setItem(name, safe)
-      } else {
-        localStorage.removeItem(name)
-      }
+      const parsed = JSON.parse(value) as { state?: { token?: unknown } }
+      const { token: _t, ...safeState } = parsed.state ?? {}
+      sessionStorage.setItem(name, JSON.stringify({ ...parsed, state: safeState }))
     } catch {
-      localStorage.removeItem(name)
+      sessionStorage.removeItem(name)
     }
   },
   removeItem: (name: string): void => {
@@ -135,16 +125,13 @@ export const useAuthStore = create<AuthState>()(
     {
       name: 'stayflex-auth',
       storage: createJSONStorage(() => authStateStorage),
-      // Tokens are memory-only (stripped before persistence), so after a reload
-      // no token survives. Persisting isAuthenticated:true without a token caused
-      // an infinite /login <-> guard redirect loop. Force a clean unauthenticated
-      // state on rehydration — the user re-authenticates, which is this portal's
-      // intended reload behaviour. (Pilot: add cookie-backed session restore.)
+      // The access token is never stored, so after a reload the app starts
+      // signed out and restoreSession() renews it from the stored renewal key
+      // before the first page shows (see lib/restore-session.ts).
       onRehydrateStorage: () => (state) => {
         if (state) {
           state.isAuthenticated = false
           state.token = null
-          state.refreshToken = null
         }
       },
     }

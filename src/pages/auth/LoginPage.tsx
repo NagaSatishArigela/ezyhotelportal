@@ -30,6 +30,18 @@ const loginSchema = z.object({
 })
 type LoginForm = z.infer<typeof loginSchema>
 
+// "Remember my email" keeps only the email address on this computer, never a password or session.
+const REMEMBERED_EMAIL = 'ezy-login-email'
+function rememberedEmail(): string {
+  try { return localStorage.getItem(REMEMBERED_EMAIL) ?? '' } catch { return '' }
+}
+function rememberEmail(email: string, keep?: boolean) {
+  try {
+    if (keep) localStorage.setItem(REMEMBERED_EMAIL, email)
+    else localStorage.removeItem(REMEMBERED_EMAIL)
+  } catch { /* Private browsing can refuse storage; signing in still works. */ }
+}
+
 const BRAND_FEATURES = [
   { icon: TrendingUp, text: 'Real-time bookings & revenue dashboard' },
   { icon: IndianRupee, text: 'Fast D+1 settlements with TDS tracking' },
@@ -60,7 +72,7 @@ export function LoginPage({ listingProperty = false, reason, returnTo }: { listi
     formState: { errors, isSubmitting },
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { rememberMe: false },
+    defaultValues: { email: rememberedEmail(), rememberMe: rememberedEmail() !== '' },
   })
 
   // Single shake trigger — fires on validation errors OR API errors
@@ -123,7 +135,9 @@ export function LoginPage({ listingProperty = false, reason, returnTo }: { listi
   const onSubmit = async ({ email, password, rememberMe }: LoginForm) => {
     if (Date.now() < retryAt) return
     try {
-      await finishSignIn(await portalLogin(email, password), rememberMe)
+      const result = await portalLogin(email, password)
+      rememberEmail(email, rememberMe)
+      await finishSignIn(result, rememberMe)
     } catch (err) {
       signInError(err)
     }
@@ -203,7 +217,7 @@ export function LoginPage({ listingProperty = false, reason, returnTo }: { listi
               />
             </FieldWrapper>
 
-            {/* Remember me + Forgot */}
+            {/* Remember my email + Forgot */}
             <div className="flex items-center justify-between">
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input
@@ -212,7 +226,7 @@ export function LoginPage({ listingProperty = false, reason, returnTo }: { listi
                   className="h-4 w-4 rounded border-border text-primary-600 accent-primary-600 focus:ring-primary-600"
                   data-testid="remember-me"
                 />
-                <span className="text-sm text-navy-600">Remember me</span>
+                <span className="text-sm text-navy-600">Remember my email</span>
               </label>
               <Link
                 to="/forgot-password"
