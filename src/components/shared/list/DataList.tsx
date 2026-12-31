@@ -46,35 +46,38 @@ export interface TabDef<K extends string> {
 /** Tabs with counts. Counts are hidden when the server doesn't send them. */
 export function ListTabs<K extends string>({ tabs, value, onChange, label }: { tabs: TabDef<K>[]; value: K; onChange: (k: K) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto border-b border-border">
-      {tabs.map((t) => {
-        const active = t.key === value
-        return (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(t.key)}
-            className={cn(
-              '-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors',
-              active ? 'border-primary-600 text-primary-700' : 'border-transparent text-navy-500 hover:text-navy-900',
-            )}
-          >
-            {t.label}
-            {t.count !== undefined && (
-              <span
-                className={cn(
-                  'rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
-                  active ? 'bg-primary-50 text-primary-700' : 'bg-navy-100 text-navy-500',
-                )}
-              >
-                {t.count}
-              </span>
-            )}
-          </button>
-        )
-      })}
+    // The line sits on a wrapper, so the scrolling row needs no vertical overflow (no stray scroll arrow).
+    <div className="border-b border-border">
+      <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto overflow-y-hidden">
+        {tabs.map((t) => {
+          const active = t.key === value
+          return (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => onChange(t.key)}
+              className={cn(
+                'flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors',
+                active ? 'border-primary-600 text-primary-700' : 'border-transparent text-navy-500 hover:text-navy-900',
+              )}
+            >
+              {t.label}
+              {t.count !== undefined && (
+                <span
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums',
+                    active ? 'bg-primary-50 text-primary-700' : 'bg-navy-100 text-navy-500',
+                  )}
+                >
+                  {t.count}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }

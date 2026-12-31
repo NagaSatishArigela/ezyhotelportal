@@ -52,7 +52,7 @@ function ownerName(o: DirectoryOwner): string {
 }
 
 function hotelsLine(o: DirectoryOwner): string {
-  if (!o.hotels.length) return 'No hotels'
+  if (!o.hotels.length) return 'No hotels listed'
   if (o.hotels.length === 1) return o.hotels[0].name?.trim() || 'Untitled property'
   return `${o.hotels.length} hotels`
 }
