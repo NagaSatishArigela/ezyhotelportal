@@ -2,6 +2,7 @@ import { activePropertyAllows } from './partner-session'
 import { redirect } from '@tanstack/react-router'
 import { useAuthStore } from '@/store/auth.store'
 import type { Role } from '@/types'
+import { currentPath } from './return-to'
 
 /**
  * Call at the top of any protected route's beforeLoad.
@@ -12,7 +13,7 @@ export function requireAuth(role?: Role | Role[]) {
   const { isAuthenticated, user, token } = useAuthStore.getState()
 
   if (!isAuthenticated || !token || !user) {
-    throw redirect({ to: '/login' })
+    throw redirect({ to: '/login', search: { redirect: currentPath() } })
   }
 
   const allowed = role === undefined ? null : Array.isArray(role) ? role : [role]
@@ -42,7 +43,7 @@ export function requireApproved(route?: string) {
 export function requireSuperAdmin() {
   const { isAuthenticated, user, token } = useAuthStore.getState()
   if (!isAuthenticated || !token || !user) {
-    throw redirect({ to: '/login' })
+    throw redirect({ to: '/login', search: { redirect: currentPath() } })
   }
   if (user.role !== 'super_admin') {
     throw redirect({ to: '/login' })

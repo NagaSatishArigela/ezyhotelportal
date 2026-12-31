@@ -20,14 +20,14 @@ beforeEach(() => {
 })
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
 
-it('Stay logged in recovers after a temporary failure without losing the form', async () => {
+it('Stay signed in recovers after a temporary failure without losing the form', async () => {
   const next = jwt(900)
   const post = vi.spyOn(axios, 'post').mockRejectedValueOnce(new Error('Offline'))
     .mockResolvedValueOnce({ data: { accessToken: next, refreshToken: 'rotated' } })
   await act(async () => { render(<SessionExpiryWarning />) })
   expect(screen.getByRole('dialog')).toBeVisible()
   expect(screen.queryByText('0:00')).not.toBeInTheDocument()
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stay logged in' })) })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stay signed in' })) })
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(useAuthStore.getState()).toMatchObject({ token: next, refreshToken: 'rotated', isAuthenticated: true })
   expect(useOnboardingStore.getState().stepData[6]?.accountHolderName).toBe('Owner')
@@ -55,13 +55,13 @@ it('respects Retry-After across the dialog, automatic timer and other refresh ca
   expect(navigate).not.toHaveBeenCalled()
 })
 
-it('keeps Stay logged in pending while rotation crosses the access-token deadline', async () => {
+it('keeps Stay signed in pending while rotation crosses the access-token deadline', async () => {
   useAuthStore.setState({ token: jwt(1) })
   let resolve!: (value: unknown) => void
   vi.spyOn(axios, 'post').mockRejectedValueOnce(new Error('Offline'))
     .mockImplementationOnce(() => new Promise(done => { resolve = done }))
   await act(async () => { render(<SessionExpiryWarning />) })
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stay logged in' })) })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stay signed in' })) })
   await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
   expect(screen.getByRole('button', { name: 'Extending session…' })).toBeDisabled()
   expect(useAuthStore.getState().isAuthenticated).toBe(true)
@@ -70,14 +70,14 @@ it('keeps Stay logged in pending while rotation crosses the access-token deadlin
   expect(navigate).not.toHaveBeenCalled()
 })
 
-it('Log out deliberately ends the session', async () => {
+it('Sign out deliberately ends the session', async () => {
   vi.spyOn(axios, 'post').mockRejectedValue(new Error('Offline'))
   const revoke = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'))
   await act(async () => { render(<SessionExpiryWarning />) })
-  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Log out' })) })
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Sign out' })) })
   expect(useAuthStore.getState().isAuthenticated).toBe(false)
   expect(revoke).toHaveBeenCalledTimes(1)
-  expect(navigate).toHaveBeenCalledWith({ to: '/login' })
+  expect(navigate).toHaveBeenCalledWith({ to: '/login', search: { reason: 'signed-out' } })
 })
 
 it('redirects to login when automatic renewal confirms the refresh session was revoked', async () => {
@@ -85,5 +85,5 @@ it('redirects to login when automatic renewal confirms the refresh session was r
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'))
   await act(async () => { render(<SessionExpiryWarning />) })
   expect(useAuthStore.getState().isAuthenticated).toBe(false)
-  expect(navigate).toHaveBeenCalledWith({ to: '/login' })
+  expect(navigate).toHaveBeenCalledWith({ to: '/login', search: expect.objectContaining({ reason: 'expired' }) })
 })

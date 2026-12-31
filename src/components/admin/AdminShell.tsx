@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import {
   ClipboardCheck,
   Building2,
@@ -8,19 +8,11 @@ import {
   Star,
   Users,
   BarChart2,
-  LogOut,
 } from 'lucide-react'
 import { EzyMark, EzyWordmark } from '@/components/brand/EzyLogo'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
-import { useAuth } from '@/hooks/useAuth'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { AccountMenu } from '@/components/shared/AccountMenu'
 import { ReviewFlaggedBadge } from '@/pages/admin/AdminReviewsView'
 import { adminPropertiesApi } from '@/lib/api/adminProperties'
 import { adminPayoutsApi } from '@/lib/api/adminPayouts'
@@ -91,8 +83,6 @@ const NAV_ITEMS: Array<{
 ]
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
 
   return (
@@ -133,39 +123,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* User panel */}
-        <div className="border-t border-border p-3">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="flex w-full items-center gap-2 rounded-lg p-2 hover:bg-navy-50 transition-colors">
-                <Avatar className="h-8 w-8 shrink-0">
-                  <AvatarFallback className="text-xs font-semibold bg-primary-100 text-primary-700">
-                    {user?.avatarInitials}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 text-left">
-                  <p className="text-xs font-semibold text-navy-900 truncate">{user?.name}</p>
-                  <p className="text-[10px] text-navy-400 truncate">Admin</p>
-                </div>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem
-                onClick={() => {
-                  logout()
-                  navigate({ to: '/login' })
-                }}
-                className="text-error-500"
-              >
-                <LogOut size={14} aria-hidden /> Sign out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
       </aside>
 
       {/* Main */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="flex h-16 shrink-0 items-center justify-between px-6 border-b bg-white border-border">
+        <header className="flex h-16 shrink-0 items-center justify-between gap-3 px-4 md:px-6 border-b bg-white border-border">
           <div>
             <h1 className="font-display font-semibold text-navy-900 text-base">
               {NAV_ITEMS.find((n) => pathname === n.href || pathname.startsWith(n.href + '/'))
@@ -173,6 +135,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </h1>
             <p className="text-xs text-navy-400">EzyHotels Operations Console</p>
           </div>
+          <AccountMenu />
         </header>
         <nav
           className="md:hidden flex gap-2 overflow-x-auto border-b border-border bg-white px-4 py-2"

@@ -105,6 +105,35 @@ describe('LoginPage', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/list-property' }))
   })
 
+  it('says why the login page is showing after a session ended', () => {
+    render(<LoginPage reason="expired" />)
+    expect(screen.getByTestId('login-notice')).toHaveTextContent('Your session ended. Sign in to carry on where you left off.')
+  })
+
+  it('returns an admin to the page they were on after signing in again', async () => {
+    const user = userEvent.setup()
+    loginMock.mockResolvedValueOnce(loginResult({
+      id: 'u2', name: 'Ankit Verma', email: 'admin@demo.com', phone: '', role: 'admin', avatarInitials: 'AV',
+    }))
+    render(<LoginPage reason="expired" returnTo="/admin/bookings?tab=disputes" />)
+    await user.type(screen.getByTestId('email-input'), 'admin@demo.com')
+    await user.type(screen.getByTestId('password-input'), 'demo1234')
+    await user.click(screen.getByTestId('login-button'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ href: '/admin/bookings?tab=disputes' }))
+  })
+
+  it("ignores a return address from another role's area", async () => {
+    const user = userEvent.setup()
+    loginMock.mockResolvedValueOnce(loginResult({
+      id: 'u2', name: 'Ankit Verma', email: 'admin@demo.com', phone: '', role: 'admin', avatarInitials: 'AV',
+    }))
+    render(<LoginPage returnTo="/super-admin/settings" />)
+    await user.type(screen.getByTestId('email-input'), 'admin@demo.com')
+    await user.type(screen.getByTestId('password-input'), 'demo1234')
+    await user.click(screen.getByTestId('login-button'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith({ to: '/admin/verification' }))
+  })
+
   it('calls portalLogin with correct credentials', async () => {
     const user = userEvent.setup()
     loginMock.mockResolvedValueOnce(loginResult({

@@ -174,7 +174,7 @@ test.describe('Super Admin — Dashboard', () => {
     // A full page load drops the in-memory session, so this is a signed-out visitor.
     await page.evaluate(() => localStorage.removeItem('stayflex-auth'))
     await page.goto('/super-admin/dashboard')
-    await expect(page).toHaveURL('/login')
+    await expect(page).toHaveURL(/\/login(\?|$)/)
   })
 })
 

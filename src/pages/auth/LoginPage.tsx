@@ -21,6 +21,7 @@ import { loginErrorMessage } from '@/lib/login-error'
 import { DemoLogins } from '@/components/auth/DemoLogins'
 import { fetchDemoLogins, portalDemoLogin, type DemoLogin } from '@/lib/demo-logins'
 import type { PortalLoginResult } from '@/lib/portal-api'
+import { LOGIN_NOTICE, returnToFor, type LoginReason } from '@/lib/return-to'
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -36,7 +37,7 @@ const BRAND_FEATURES = [
   { icon: Shield, text: 'RBI-compliant KYC & secure payouts' },
 ]
 
-export function LoginPage({ listingProperty = false }: { listingProperty?: boolean }) {
+export function LoginPage({ listingProperty = false, reason, returnTo }: { listingProperty?: boolean; reason?: LoginReason; returnTo?: string }) {
   const navigate = useNavigate()
   const setAuth = useAuthStore((s) => s.setAuth)
   const [showPwd, setShowPwd] = useState(false)
@@ -89,6 +90,10 @@ export function LoginPage({ listingProperty = false }: { listingProperty?: boole
     if (properties && properties.length > 0) applyPartnerProperties(properties)
     else usePropertyStore.getState().reset()
     toast.success(`Welcome back, ${user.name.split(' ')[0]}!`)
+
+    // After a session ended, carry on where the person was, if that page is theirs.
+    const back = listingProperty ? undefined : returnToFor(useAuthStore.getState().user?.role ?? user.role, returnTo)
+    if (back) return navigate({ href: back })
 
     if (user.role === 'super_admin') return navigate({ to: '/super-admin/dashboard' })
     if (user.role === 'admin') return navigate({ to: '/admin/verification' })
@@ -152,6 +157,12 @@ export function LoginPage({ listingProperty = false }: { listingProperty?: boole
 
           <h1 className="font-display font-bold text-[26px] text-navy-900 mb-1">Welcome back</h1>
           <p className="text-sm text-navy-500 mb-7">{listingProperty ? 'Sign in to start or continue listing your property' : 'Sign in to manage your property'}</p>
+
+          {reason && (
+            <p role="status" data-testid="login-notice" className="mb-5 rounded-[10px] border border-navy-200 bg-navy-50 px-3.5 py-2.5 text-sm text-navy-700">
+              {LOGIN_NOTICE[reason]}
+            </p>
+          )}
 
           {/* Form */}
           <form
