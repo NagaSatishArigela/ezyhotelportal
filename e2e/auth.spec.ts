@@ -113,7 +113,8 @@ test.describe('Auth — Login flows', () => {
 
   test('unauthenticated user visiting /owner/dashboard → redirected to /login', async ({ page }) => {
     await page.goto('/owner/dashboard')
-    await expect(page).toHaveURL('/login', { timeout: 3000 })
+    // The login page keeps where they were going, to return there after signing in.
+    await expect(page).toHaveURL(/\/login\?redirect=.*owner.*dashboard/, { timeout: 3000 })
   })
 
   test('password toggle shows/hides password', async ({ page }) => {

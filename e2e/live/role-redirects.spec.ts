@@ -41,5 +41,5 @@ test('super admin lands on the dashboard and sees the stay settings', async ({ p
 
 test('signed out: partner pages send you to sign in', async ({ page }) => {
   await page.goto('/owner/today')
-  await expect(page).toHaveURL(/\/login$/)
+  await expect(page).toHaveURL(/\/login(\?|$)/)
 })
