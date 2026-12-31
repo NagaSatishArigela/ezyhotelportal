@@ -45,8 +45,8 @@ export function SuperAdminDashboardPage() {
   return (
     <div className="space-y-6" data-testid="super-admin-dashboard">
       <div>
-        <h1 className="font-display text-2xl font-bold text-navy-900">Platform Dashboard</h1>
-        <p className="mt-1 text-sm text-navy-500">Live aggregates across all schemas</p>
+        <h1 className="font-display text-2xl font-bold text-navy-900">Platform dashboard</h1>
+        <p className="mt-1 text-sm text-navy-500">How EzyHotels is doing, as of when you opened this page.</p>
       </div>
 
       {isLoading ? (
@@ -96,7 +96,7 @@ export function SuperAdminDashboardPage() {
             />
           </div>
 
-          <SectionCard title="Platform health" subtitle="Snapshot at page load">
+          <SectionCard title="Platform health" subtitle="As of when you opened this page">
             <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
               {[
                 ['Total bookings', data.totalBookings.toLocaleString('en-IN')],

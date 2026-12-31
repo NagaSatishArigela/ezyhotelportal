@@ -17,7 +17,7 @@ import { inr, paymentMethodLabel, roomTypeLabel } from '@/lib/desk/labels'
 import { deskCan } from '@/lib/desk/allowed'
 import { ATTENTION, buildQueue, queueTab, rowNote, type AttentionFilter, type QueueEvent, type QueueTab } from '@/lib/desk/queue'
 import { isOverdue, isLate, isPaid, nextAction } from '@/lib/desk/status'
-import { formatISTTime, stayLabel } from '@/lib/ist'
+import { addDays, formatISTTime, istDateString, stayLabel } from '@/lib/ist'
 import { cn } from '@/lib/utils'
 
 const TABS: { key: QueueTab; label: string }[] = [
@@ -364,7 +364,13 @@ function OwnerBand({ propertyId, today }: { propertyId: string; today: DeskToday
   // Revenue is hidden from managers (null); this band is only for people who can see it.
   if (dash.data && typeof dash.data.revenuePaise !== 'number') return null
   const byDay = week.data?.revenueByDay ?? []
-  const peak = Math.max(1, ...byDay.map((d) => d.revenuePaise))
+  // Always seven days, oldest first, so one busy day shows as one bar, not a solid block.
+  const todayIst = istDateString()
+  const lastSeven = Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(todayIst, i - 6)
+    return { date, revenuePaise: byDay.find((d) => d.date.slice(0, 10) === date)?.revenuePaise ?? 0 }
+  })
+  const peak = Math.max(1, ...lastSeven.map((d) => d.revenuePaise))
   const payout = payouts.data?.items[0]
 
   const cell = 'flex flex-col gap-1 border-b border-r border-border px-4 py-3 text-left last:border-r-0 sm:border-b-0'
@@ -383,9 +389,13 @@ function OwnerBand({ propertyId, today }: { propertyId: string; today: DeskToday
             <span className="flex items-end gap-3">
               <span className="font-display text-xl font-bold text-navy-900">{week.data ? inr(week.data.totals.revenuePaise) : '—'}</span>
               {byDay.length > 0 && (
-                <span role="img" aria-label="Earned per day, last 7 days" className="flex h-[30px] max-w-[110px] flex-1 items-end gap-[3px]">
-                  {byDay.slice(-7).map((d) => (
-                    <span key={d.date} className="flex-1 rounded-[2px] bg-primary-700" style={{ height: `${Math.max(6, (d.revenuePaise / peak) * 100)}%` }} />
+                <span role="img" aria-label="Earned per day, last 7 days" className="flex h-[30px] items-end gap-[3px]">
+                  {lastSeven.map((d) => (
+                    <span
+                      key={d.date}
+                      className={cn('w-[10px] rounded-[2px]', d.revenuePaise > 0 ? 'bg-primary-700' : 'bg-navy-200')}
+                      style={{ height: d.revenuePaise > 0 ? `${Math.max(12, (d.revenuePaise / peak) * 100)}%` : '2px' }}
+                    />
                   ))}
                 </span>
               )}
@@ -408,11 +418,16 @@ function OwnerBand({ propertyId, today }: { propertyId: string; today: DeskToday
           <Link to="/owner/payouts" className={cn(cell, 'hover:bg-navy-50')}>
             <SectionLabel>Latest payout</SectionLabel>
             <span className="font-display text-xl font-bold text-navy-900">{payout ? inr(payout.netAmountPaise) : '—'}</span>
-            <span className="text-[13px] capitalize text-navy-700">{payout ? payout.status.replace('_', ' ') : 'No payouts yet'}</span>
+            <span className="text-[13px] text-navy-700">{payout ? sentenceCase(payout.status.replace(/_/g, ' ')) : 'No payouts yet'}</span>
             <span className="text-[13px] font-bold text-primary-800">Payouts →</span>
           </Link>
         </div>
       )}
     </section>
   )
+}
+
+/** "in transit" → "In transit": sentence case, as everywhere in the portal. */
+function sentenceCase(text: string): string {
+  return text ? text[0].toUpperCase() + text.slice(1) : text
 }

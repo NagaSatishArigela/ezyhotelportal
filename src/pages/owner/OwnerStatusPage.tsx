@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { getPropertyStatus, latestRevisionItems, type RevisionItem } from '@/lib/portal-api'
+import { SupportContact } from '@/components/shared/SupportContact'
 import {
   Clock,
   ArrowRight,
@@ -234,15 +235,7 @@ export function OwnerStatusPage() {
           <div>
             <p className="font-semibold text-navy-900 text-sm">Need to make urgent changes?</p>
             <p className="text-xs text-navy-500 mt-0.5">
-              Contact your onboarding manager at{' '}
-              <a
-                href="tel:+918049009000"
-                className="text-primary-600 font-semibold hover:underline"
-              >
-                +91 80-4900-9000
-              </a>{' '}
-              or email{' '}
-              <span className="text-primary-600 font-semibold">partners@ezyhotels.com</span>
+              Contact the EzyHotels onboarding team<SupportContact />.
             </p>
           </div>
         </div>
@@ -281,11 +274,7 @@ export function OwnerStatusPage() {
               ) : revisionLoaded ? (
                 <p className="mt-2 text-sm text-navy-600">
                   Our team has requested changes. Review each section below, update the flagged
-                  details, and resubmit. If you need specifics, contact your onboarding manager at{' '}
-                  <a href="tel:+918049009000" className="text-primary-600 font-semibold">
-                    +91 80-4900-9000
-                  </a>
-                  .
+                  details, and resubmit. If you need specifics, contact the EzyHotels onboarding team<SupportContact />.
                 </p>
               ) : (
                 <p className="mt-2 text-sm text-navy-500">Loading reviewer notes…</p>
@@ -362,12 +351,7 @@ export function OwnerStatusPage() {
         <div className="rounded-(--radius-lg) border border-border bg-white p-5 shadow-1">
           <p className="font-semibold text-navy-900 mb-2">Next steps</p>
           <p className="text-sm text-navy-600">
-            Contact your onboarding manager to understand the reason and whether you can relist.
-            Call{' '}
-            <a href="tel:+918049009000" className="text-primary-600 font-semibold">
-              +91 80-4900-9000
-            </a>{' '}
-            or email <span className="text-primary-600 font-semibold">partners@ezyhotels.com</span>
+            Contact the EzyHotels onboarding team<SupportContact /> to understand the reason and whether you can relist.
           </p>
         </div>
       </div>
@@ -389,11 +373,7 @@ export function OwnerStatusPage() {
           <p className="font-semibold text-navy-900 mb-2">Next steps</p>
           <p className="text-sm text-navy-600">
             Your listing has been suspended by our team. Contact your onboarding manager to
-            understand the reason and how to reinstate it. Call{' '}
-            <a href="tel:+918049009000" className="text-primary-600 font-semibold">
-              +91 80-4900-9000
-            </a>{' '}
-            or email <span className="text-primary-600 font-semibold">partners@ezyhotels.com</span>
+            understand the reason and how to reinstate it<SupportContact />.
           </p>
         </div>
       </div>

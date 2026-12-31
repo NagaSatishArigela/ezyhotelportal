@@ -9,6 +9,7 @@ import { StepProgress } from '@/components/shared/StepProgress'
 import { AutoSaveIndicator } from '@/components/shared/AutoSaveIndicator'
 import { Button } from '@/components/ui/button'
 import { AccountMenu } from '@/components/shared/AccountMenu'
+import { SupportContact } from '@/components/shared/SupportContact'
 
 const WIZARD_STEPS = [
   { number: 1, label: 'Account & owner',  sublabel: 'Identity verified' },
@@ -119,11 +120,8 @@ export function WizardShell({
             <Shield size={14} className="text-navy-500" aria-hidden />
             <span className="text-sm font-semibold text-navy-700">Need help?</span>
           </div>
-          <p className="text-xs text-navy-400 leading-relaxed">
-            Chat with onboarding{" "}
-            <a href="tel:+918049009000" className="text-primary-600 font-semibold hover:underline">
-              +91 80-4900-9000
-            </a>
+          <p className="text-xs text-navy-500 leading-relaxed">
+            Save and exit any time. The EzyHotels onboarding team checks every listing and will contact you if anything is missing<SupportContact />.
           </p>
         </div>
       </aside>

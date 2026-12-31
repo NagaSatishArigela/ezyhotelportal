@@ -43,6 +43,15 @@ describe('owner-only routes', () => {
     expect(redirectTarget(() => guardPartnerPath('/owner/bookings/abc'))).toBeNull()
   })
 
+  it('keeps front desk staff off prices, reviews and disputes', () => {
+    useAuthStore.getState().setAuth(user('manager'), 'tok')
+    usePropertyStore.getState().setProperties([prop('p1', 'STAFF')])
+    expect(redirectTarget(() => guardPartnerPath('/owner/rooms'))).toBe('/owner/today')
+    expect(redirectTarget(() => guardPartnerPath('/owner/reviews'))).toBe('/owner/today')
+    expect(redirectTarget(() => guardPartnerPath('/owner/disputes'))).toBe('/owner/today')
+    expect(redirectTarget(() => guardPartnerPath('/owner/register'))).toBeNull()
+  })
+
   it('lets an owner through, except owner pages of a property they only manage', () => {
     useAuthStore.getState().setAuth(user('owner'), 'tok')
     usePropertyStore.getState().setProperties([prop('p1', 'OWNER'), prop('p2', 'MANAGER')])
@@ -65,6 +74,27 @@ describe('partner nav groups', () => {
     const owner = buildNavGroups({ isOwner: true, isLive: true, isOwnerUser: true, badges })
     expect(owner.map((g) => g.title)).toEqual(['Front desk', 'Shift', 'Property', 'Business'])
     expect(owner[3].items.map((i) => i.label)).toEqual(['All properties', 'Analytics', 'Payouts', 'Team', 'Settings'])
+  })
+
+  it('shows front desk staff only the desk and shift pages', async () => {
+    const { buildNavGroups } = await import('@/components/partner/nav')
+    const staff = buildNavGroups({ isOwner: false, isLive: true, isOwnerUser: false, isStaff: true, badges })
+    expect(staff.map((g) => g.title)).toEqual(['Front desk', 'Shift'])
+  })
+
+  it("drops pages the hotel's permissions don't give", async () => {
+    const { buildNavGroups } = await import('@/components/partner/nav')
+    const groups = buildNavGroups({ isOwner: false, isLive: true, isOwnerUser: false, badges, allows: (href) => href !== '/owner/bookings' && !href.startsWith('/owner/re') })
+    expect(groups.flatMap((g) => g.items.map((i) => i.label))).not.toContain('Bookings')
+    expect(groups.flatMap((g) => g.items.map((i) => i.label))).not.toContain('Reviews')
+  })
+
+  it('puts the desk search and buttons on desk pages only', async () => {
+    const { isDeskPath } = await import('@/components/partner/nav')
+    expect(isDeskPath('/owner/today')).toBe(true)
+    expect(isDeskPath('/owner/bookings/abc')).toBe(true)
+    expect(isDeskPath('/owner/settings')).toBe(false)
+    expect(isDeskPath('/owner/team')).toBe(false)
   })
 })
 

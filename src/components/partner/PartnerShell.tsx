@@ -17,12 +17,12 @@ import { useNow } from '@/hooks/useNow'
 import { deskApi, deskKeys } from '@/lib/api/desk'
 import { roomTypeLabel } from '@/lib/desk/labels'
 import { formatISTClock, formatISTTimeSmart } from '@/lib/ist'
-import { landingForStatus, syncAuthToProperty } from '@/lib/partner-session'
+import { activePropertyAllows, landingForStatus, syncAuthToProperty } from '@/lib/partner-session'
 import { mapPropertyStatus, propertyStatusLabel } from '@/lib/property-status'
 import { usePropertyStore } from '@/store/property.store'
 import { cn } from '@/lib/utils'
 import type { PartnerProperty } from '@/types'
-import { buildNavGroups, isActivePath, pageTitle, type NavGroup } from './nav'
+import { buildNavGroups, isActivePath, isDeskPath, pageTitle, type NavGroup } from './nav'
 import { NotificationBell } from './NotificationBell'
 import { AccountMenu } from '@/components/shared/AccountMenu'
 
@@ -319,6 +319,8 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
     isOwner,
     isLive,
     isOwnerUser,
+    isStaff: role === 'STAFF',
+    allows: activePropertyAllows,
     badges: { attention: today?.attention?.length ?? 0, handover: handoverBadge, formC: today?.formCDue ?? 0 },
   })
 
@@ -381,13 +383,14 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
-              {deskOn && (
+              {deskOn && isDeskPath(pathname) && (
                 <>
-                  <FindBooking propertyId={propertyId as string} />
+                  {/* Bookings has its own search box, so the desk search would be a second one there. */}
+                  {!pathname.startsWith('/owner/bookings') && <FindBooking propertyId={propertyId as string} />}
                   <DeskButtons />
-                  {isOwner && <NotificationBell />}
                 </>
               )}
+              {deskOn && isOwner && <NotificationBell />}
               <AccountMenu roleLine={roleLine} context={property?.name} className="hidden md:inline-flex" />
             </div>
           </header>
