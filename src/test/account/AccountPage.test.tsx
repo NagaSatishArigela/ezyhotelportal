@@ -55,6 +55,25 @@ describe('My profile', () => {
     await waitFor(() => expect(useAuthStore.getState().user?.name).toBe('Ramesh K'))
   })
 
+  it('names an unfinished hotel application in plain words, not as an untitled property', async () => {
+    usePropertyStore.getState().setProperties([
+      { id: 'p1', name: 'Sea View Inn', city: 'Visakhapatnam', status: 'approved', role: 'OWNER', submissionRef: null },
+      { id: 'p2', name: 'Hill Top Stay', city: 'Araku', status: 'pending_review', role: 'OWNER', submissionRef: null },
+      { id: 'p3', name: 'Untitled property', city: null, status: 'draft', role: 'OWNER', submissionRef: null },
+    ])
+    server.use(
+      http.get('/api/me/account', () => HttpResponse.json(me)),
+      http.get('/api/me/account/sessions', () => HttpResponse.json([])),
+    )
+    renderWithQuery(<AccountPage />)
+    const items = await screen.findAllByRole('listitem')
+    const text = items.map((li) => li.textContent)
+    expect(text).toContain('Owner at Sea View Inn · Visakhapatnam')
+    expect(text).toContain('Owner at Hill Top Stay · Araku · In review')
+    expect(text).toContain('Owner at a new hotel · application not finished')
+    expect(screen.queryByText(/Untitled property/)).not.toBeInTheDocument()
+  })
+
   it('changes the password only when the new one is strong and typed twice', async () => {
     let sent: unknown
     server.use(

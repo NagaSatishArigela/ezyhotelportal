@@ -127,14 +127,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       {/* Main */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="flex h-16 shrink-0 items-center justify-between gap-3 px-4 md:px-6 border-b bg-white border-border">
-          <div>
-            <h1 className="font-display font-semibold text-navy-900 text-base">
-              {NAV_ITEMS.find((n) => pathname === n.href || pathname.startsWith(n.href + '/'))
-                ?.label ?? (pathname === '/account' ? 'My profile' : 'Admin')}
-            </h1>
-            <p className="text-xs text-navy-400">EzyHotels Operations Console</p>
-          </div>
+        {/* Each page has its own title, so the bar holds only the account menu. */}
+        <header className="flex h-16 shrink-0 items-center justify-end gap-3 px-4 md:px-6 border-b bg-white border-border">
           <AccountMenu />
         </header>
         <nav
