@@ -52,7 +52,7 @@ export function OwnerStatusPage() {
   >([])
   const [revisionItems, setRevisionItems] = useState<RevisionItem[]>([])
   const [revisionLoaded, setRevisionLoaded] = useState(false)
-  // The server's submission reference (e.g. PPH-2026-00001) is what support asks for.
+  // The server's submission reference (e.g. EZY-2027-00001) is what support asks for.
   const [submissionRef, setSubmissionRef] = useState<string | null>(null)
   useEffect(() => {
     if (!propertyId) {
