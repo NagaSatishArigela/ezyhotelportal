@@ -9,6 +9,8 @@ import { FieldWrapper } from '@/components/shared/FieldWrapper'
 import { ListHeader } from '@/components/shared/list/DataList'
 import { accountInitials } from '@/lib/account-labels'
 import { usePageNeedsOwnTitle } from '@/hooks/usePageNeedsOwnTitle'
+import { propertyStatusLabel } from '@/lib/property-status'
+import { hotelName } from '@/lib/account-labels'
 import { useAuth } from '@/hooks/useAuth'
 import { accountApi, accountKeys, PASSWORD_HINT, PASSWORD_RULE, type AccountView } from '@/lib/api/account'
 import { apiErrorMessage } from '@/lib/api-error'
@@ -133,12 +135,19 @@ export function AccountPage() {
                   GLOBAL_ROLE[account.globalRole]
                 ) : properties.length ? (
                   <ul className="flex flex-col gap-1">
-                    {properties.map((p) => (
-                      <li key={p.id}>
-                        {PROPERTY_ROLE[p.role] ?? 'Team member'} at <span className="font-semibold">{p.name || 'Untitled property'}</span>
-                        {p.city ? <span className="text-navy-500"> · {p.city}</span> : null}
-                      </li>
-                    ))}
+                    {properties.map((p) => {
+                      const name = hotelName(p.name)
+                      return (
+                        <li key={p.id}>
+                          {PROPERTY_ROLE[p.role] ?? 'Team member'} at{' '}
+                          {name ? <span className="font-semibold">{name}</span> : 'a new hotel'}
+                          {name && p.city ? <span className="text-navy-500"> · {p.city}</span> : null}
+                          {p.status !== 'approved' ? (
+                            <span className="text-navy-500"> · {name ? propertyStatusLabel(p.status) : 'application not finished'}</span>
+                          ) : null}
+                        </li>
+                      )
+                    })}
                   </ul>
                 ) : user?.role === 'owner' ? (
                   'Hotel owner'

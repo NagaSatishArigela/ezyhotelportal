@@ -9,3 +9,9 @@ export function accountInitials(name?: string, fallback = '?'): string {
     .join('')
   return letters || fallback
 }
+
+/** A hotel's own name, or null while the owner hasn't named it yet (the server or the portal may send a placeholder). */
+export function hotelName(name: string | null | undefined): string | null {
+  const trimmed = name?.trim()
+  return trimmed && trimmed !== 'Untitled property' ? trimmed : null
+}

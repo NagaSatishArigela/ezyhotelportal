@@ -1,6 +1,9 @@
 import { useAuth } from '@/hooks/useAuth'
 
-/** Only the super admin shell leaves the page title to the page; the others show it in their header. */
+const STAFF_ROLES = new Set(['super_admin', 'admin', 'support'])
+
+/** Staff shells (super admin, admin, support) leave the page title to the page; the hotel shell shows it in its header. */
 export function usePageNeedsOwnTitle(): boolean {
-  return useAuth().role === 'super_admin'
+  const role = useAuth().role
+  return role ? STAFF_ROLES.has(role) : false
 }
