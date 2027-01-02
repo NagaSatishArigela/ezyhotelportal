@@ -51,6 +51,18 @@ describe('Super admin: all users', () => {
     await waitFor(() => expect(seen.some((s) => s.includes('type=owners'))).toBe(true))
   })
 
+  it('shows a guest who signed up with a mobile number only', async () => {
+    const guest = { ...owner, id: '99999999-2222-4333-8444-555555555555', name: null, email: null, phone: '9876543210', propertyRoles: [], hotels: [] }
+    server.use(http.get('/api/super-admin/users', () => HttpResponse.json({ items: [guest], total: 1 })))
+    const user = userEvent.setup()
+    renderWithQuery(<SuperAdminUsersPage />)
+
+    expect((await screen.findAllByText('9876543210')).length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: 'Open No name' }))
+    const panel = await screen.findByRole('dialog', { name: 'No name' })
+    expect(within(panel).getByText('Not given')).toBeInTheDocument()
+  })
+
   it('asks before suspending, then sends the change', async () => {
     let body: unknown
     server.use(
