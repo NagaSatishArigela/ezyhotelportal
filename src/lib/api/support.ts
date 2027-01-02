@@ -28,7 +28,8 @@ export interface SupportQueueResult {
 export interface SupportUser {
   id: string
   name: string | null
-  email: string
+  /** Null for a guest who signed up with a mobile number only. */
+  email: string | null
   phone: string
   globalRole: 'USER' | 'ADMIN' | 'SUPER_ADMIN' | 'SUPPORT'
   status: string

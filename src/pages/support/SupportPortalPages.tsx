@@ -199,9 +199,9 @@ export function SupportUsersPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {(data ?? []).map((u) => (
-            <SectionCard key={u.id} title={u.name ?? u.email}>
+            <SectionCard key={u.id} title={u.name ?? u.email ?? u.phone}>
               <div className="space-y-2 text-sm text-navy-600">
-                <p><strong className="text-navy-900">Email:</strong> {u.email}</p>
+                <p><strong className="text-navy-900">Email:</strong> {u.email || 'Not given'}</p>
                 <p><strong className="text-navy-900">Phone:</strong> {u.phone}</p>
                 <p><strong className="text-navy-900">Role:</strong> {u.globalRole}</p>
                 <p><strong className="text-navy-900">Status:</strong> {u.status}</p>

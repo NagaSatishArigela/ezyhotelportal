@@ -20,7 +20,8 @@ export interface UserHotel {
 export interface DirectoryUser {
   id: string
   name: string | null
-  email: string
+  /** Null for a guest who signed up on the website with a mobile number only. */
+  email: string | null
   phone: string
   globalRole: PlatformRole | string
   status: AccountStatus | string

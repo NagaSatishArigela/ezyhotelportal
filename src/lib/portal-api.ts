@@ -47,7 +47,8 @@ export interface PortalServerUser {
   id: string
   name: string | null
   phone: string
-  email: string
+  /** Null for a guest who signed up on the website with a mobile number only. */
+  email: string | null
   globalRole: GlobalRole
   status?: string
 }
@@ -75,7 +76,7 @@ export async function portalLogin(email: string, password: string): Promise<Port
 /** Steps 2–3 of sign-in: turn a server user + tokens into the portal session. */
 export async function portalSession(srv: PortalServerUser, tokens: PortalTokens): Promise<PortalLoginResult> {
   let role = mapRole(srv.globalRole)
-  const name = srv.name ?? srv.email.split('@')[0]
+  const name = srv.name ?? srv.email?.split('@')[0] ?? srv.phone
 
   let onboardingStatus: OnboardingStatus = 'approved' // default for admins
   let propertyId: string | undefined
@@ -122,7 +123,7 @@ export async function portalSession(srv: PortalServerUser, tokens: PortalTokens)
   const user: User = {
     id: srv.id,
     name,
-    email: srv.email,
+    email: srv.email ?? '',
     phone: srv.phone,
     role,
     avatarInitials: buildInitials(name),

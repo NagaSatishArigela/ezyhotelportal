@@ -151,7 +151,7 @@ export function SuperAdminUsersPage() {
       key: 'person',
       header: 'Person',
       phone: 'title',
-      cell: (u) => <TwoLine avatar={initials(u.name, u.email)} title={displayName(u)} muted={!u.name?.trim()} subtitle={u.email} />,
+      cell: (u) => <TwoLine avatar={initials(u.name, u.email ?? u.phone)} title={displayName(u)} muted={!u.name?.trim()} subtitle={u.email ?? u.phone} />,
     },
     { key: 'type', header: 'Type', phone: 'subtitle', cell: (u) => <Chip tone={personType(u).tone}>{personType(u).label}</Chip> },
     { key: 'phone', header: 'Phone', cell: (u) => <span className="font-mono text-xs text-navy-600">{u.phone || '—'}</span> },
@@ -289,7 +289,7 @@ function UserPanel({
       <PanelSection title="Contact">
         <Facts
           items={[
-            { label: 'Email', value: user.email },
+            { label: 'Email', value: user.email || 'Not given' },
             { label: 'Phone', value: user.phone || '—' },
             { label: 'Joined', value: shortDate(user.createdAt) },
             { label: 'Last active', value: user.lastActiveAt === undefined ? '—' : timeAgo(user.lastActiveAt) },
