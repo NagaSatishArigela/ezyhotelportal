@@ -248,7 +248,7 @@ function FilterBar({ search }: { search: AdminBookingsSearch }) {
           Booking ref
           <Input
             className="mt-1 h-10 border-border bg-white text-navy-900 placeholder:text-navy-500"
-            placeholder="PPH-B-00001"
+            placeholder="EZY-B-1A2B3C4D5E"
             value={bookingRef}
             onChange={(e) => { setBookingRef(e.target.value); debouncedApply({ bookingRef: e.target.value || undefined }) }}
           />

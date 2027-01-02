@@ -344,7 +344,7 @@ test.describe('Admin — Bookings list', () => {
   })
 
   test('booking ref filter narrows the list and syncs the URL', async ({ page }) => {
-    await page.getByPlaceholder('PPH-B-00001').fill('PPH-B-00011')
+    await page.getByPlaceholder('EZY-B-1A2B3C4D5E').fill('PPH-B-00011')
     await expect(page).toHaveURL(/bookingRef=PPH-B-00011/, { timeout: 3000 })
     await expect(page.getByTestId('booking-row-b-checked-in')).toBeVisible()
     await expect(page.getByTestId('booking-row-b-confirmed')).not.toBeVisible()
